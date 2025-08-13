@@ -14,7 +14,7 @@ require (
 )
 
 require (
-	github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED v0.0.0-20250811072439-5f024f4e1c78
+	github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED v0.0.0-20250812085950-ceda21dd86c1
 	github.com/go-playground/locales v0.14.1
 	github.com/go-playground/universal-translator v0.18.1
 	github.com/go-playground/validator/v10 v10.27.0

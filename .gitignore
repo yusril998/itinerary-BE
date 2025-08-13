@@ -38,3 +38,5 @@ go.work
 # Build artifacts
 bin/
 build/
+
+.github

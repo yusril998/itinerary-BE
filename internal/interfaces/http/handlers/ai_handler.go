@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared"
+	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
 
 	"itinerary_ai/internal/application/usecases"
 	"itinerary_ai/internal/handler/response"
@@ -28,7 +28,7 @@ func (h *AIHandler) CheckAgentStatus(c *fiber.Ctx) error {
 }
 
 func (h *AIHandler) TestStoreRedis(c *fiber.Ctx) error {
-	var prompt shared.ItineraryPrompt
+	var prompt sharedDTO.ItineraryPrompt
 	_ = c.BodyParser(&prompt)
 
 	translator := c.Locals("translator").(ut.Translator)
@@ -44,7 +44,7 @@ func (h *AIHandler) TestStoreRedis(c *fiber.Ctx) error {
 }
 
 func (h *AIHandler) CreateAgentPrompt(c *fiber.Ctx) error {
-	var prompt shared.ItineraryPrompt
+	var prompt sharedDTO.ItineraryPrompt
 	_ = c.BodyParser(&prompt)
 
 	translator := c.Locals("translator").(ut.Translator)
@@ -54,7 +54,7 @@ func (h *AIHandler) CreateAgentPrompt(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnprocessableEntity, errors[0], errors)
 	}
 
-	result, _, err := h.AIUsecase.MakePrompt(prompt)
+	result, _, err := h.AIUsecase.GenerateItineraryPrompt(prompt)
 
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to create agent prompt", []string{err.Error()})
