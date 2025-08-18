@@ -91,13 +91,6 @@ func (a *AIUsecase) TestStoreRedis(dto sharedDTO.ItineraryPrompt) {
 func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sharedDTO.ItineraryFormattedResponse, *sharedDTO.OpenRouterError, error) {
 	ctx := context.Background()
 
-	var (
-		openRouterResponse sharedDTO.OpenRouterResponse
-		itineraryResponse  sharedDTO.ItineraryResponse
-		resultError        sharedDTO.OpenRouterError
-		tokenUsage         sharedDTO.OpenRouterUsage
-	)
-
 	dto.ToLower()
 	keyPromptValue, err := utils.StructToString(dto)
 	if err != nil {
@@ -107,32 +100,95 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	tokenUsageKey := fmt.Sprintf("token_usage:%s", keyPromptValue)
 
 	// Try to get cached itinerary response
-	existingResult, err := a.GetRedis(ctx, keyPromptValue)
-	if err == nil && existingResult != "" {
-		utils.Log.Info("Cache hit", "key", keyPromptValue)
-		if err := json.Unmarshal([]byte(existingResult), &itineraryResponse); err == nil {
-			// Try to get cached token usage
-			existingUsage, err := a.GetRedis(ctx, tokenUsageKey)
-			if err == nil && existingUsage != "" {
-				utils.Log.Info("Token usage cache hit", "key", tokenUsageKey)
-				if err := json.Unmarshal([]byte(existingUsage), &tokenUsage); err == nil {
-					return &sharedDTO.ItineraryFormattedResponse{
-						Result: itineraryResponse,
-						Usage:  tokenUsage,
-					}, nil, nil
-				}
-				utils.Log.Error("Failed to unmarshal token usage from cache", "error", err)
-			} else {
-				utils.Log.Info("Token usage cache miss", "key", tokenUsageKey)
-			}
-		} else {
-			utils.Log.Error("Failed to unmarshal cached response", "error", err)
-		}
-	} else {
-		utils.Log.Info("Cache miss", "key", keyPromptValue)
+	if formatted, err := a.getCachedItinerary(ctx, keyPromptValue, tokenUsageKey); err == nil && formatted != nil {
+		return formatted, nil, nil
 	}
 
 	utils.Log.Info("Making request to OpenRouter", "model", a.Config.OpenRouter.ModelName)
+	openRouterResponse, resultError, err := a.requestOpenRouter(keyPromptValue)
+	if err != nil {
+		utils.Log.Info("API request failed", "error", err)
+		return nil, nil, fmt.Errorf("request failed: %w", err)
+	}
+	if resultError != nil {
+		msg := resultError.Error.Message
+		if msg == "" {
+			msg = "unknown error from OpenRouter"
+		}
+		utils.Log.Info("OpenRouter API error", "error", msg)
+		return nil, resultError, errors.New(msg)
+	}
+
+	// Cache response and token usage to Redis
+	ttl := 5 * time.Hour
+	cleanJSON, errClean := utils.CleanJSONResponse(openRouterResponse.Choices[0].Message.Content)
+	if errClean != nil {
+		utils.Log.Info("Failed to clean JSON from OpenRouter", "error", errClean)
+	} else {
+		utils.Log.Info("Caching cleaned response", "key", keyPromptValue, "ttl", ttl)
+		if _, err := a.RedisClient.Set(ctx, keyPromptValue, cleanJSON, ttl).Result(); err != nil {
+			utils.Log.Info("Failed to cache response", "error", err)
+		}
+	}
+
+	tokenUsageStr, err := utils.StructToString(openRouterResponse.Usage)
+	if err != nil {
+		utils.Log.Error("Failed to convert token usage to string", "error", err)
+		return nil, nil, fmt.Errorf("failed to convert token usage to string: %w", err)
+	}
+	if _, err := a.RedisClient.Set(ctx, tokenUsageKey, tokenUsageStr, ttl).Result(); err != nil {
+		utils.Log.Error("Failed to cache token usage", "error", err)
+	}
+
+	// Unmarshal the response content into ItineraryResponse
+	var itineraryResponse sharedDTO.ItineraryResponse
+	if err := json.Unmarshal([]byte(cleanJSON), &itineraryResponse); err != nil {
+		utils.Log.Error("Failed to unmarshal OpenRouter response", "error", err, "response", cleanJSON)
+		return nil, nil, fmt.Errorf("failed to unmarshal OpenRouter response: %w", err)
+	}
+
+	return &sharedDTO.ItineraryFormattedResponse{
+		Result: itineraryResponse,
+		Usage:  openRouterResponse.Usage,
+	}, nil, nil
+}
+
+func (a *AIUsecase) getCachedItinerary(ctx context.Context, keyPromptValue, tokenUsageKey string) (*sharedDTO.ItineraryFormattedResponse, error) {
+	var itineraryResponse sharedDTO.ItineraryResponse
+	var tokenUsage sharedDTO.OpenRouterUsage
+
+	existingResult, err := a.GetRedis(ctx, keyPromptValue)
+	if err != nil || existingResult == "" {
+		utils.Log.Info("Cache miss", "key", keyPromptValue)
+		return nil, err
+	}
+	utils.Log.Info("Cache hit", "key", keyPromptValue)
+	if err := json.Unmarshal([]byte(existingResult), &itineraryResponse); err != nil {
+		utils.Log.Error("Failed to unmarshal cached response", "error", err)
+		return nil, err
+	}
+
+	existingUsage, err := a.GetRedis(ctx, tokenUsageKey)
+	if err != nil || existingUsage == "" {
+		utils.Log.Info("Token usage cache miss", "key", tokenUsageKey)
+		return nil, err
+	}
+	utils.Log.Info("Token usage cache hit", "key", tokenUsageKey)
+	if err := json.Unmarshal([]byte(existingUsage), &tokenUsage); err != nil {
+		utils.Log.Error("Failed to unmarshal token usage from cache", "error", err)
+		return nil, err
+	}
+
+	return &sharedDTO.ItineraryFormattedResponse{
+		Result: itineraryResponse,
+		Usage:  tokenUsage,
+	}, nil
+}
+
+func (a *AIUsecase) requestOpenRouter(keyPromptValue string) (sharedDTO.OpenRouterResponse, *sharedDTO.OpenRouterError, error) {
+	var openRouterResponse sharedDTO.OpenRouterResponse
+	var resultError sharedDTO.OpenRouterError
+
 	client := resty.New()
 	defer client.Close()
 
@@ -163,49 +219,10 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 		Post(a.Config.OpenRouter.BaseURL + "/v1/chat/completions")
 
 	if err != nil {
-		utils.Log.Info("API request failed", "error", err)
-		return nil, nil, fmt.Errorf("request failed: %w", err)
+		return openRouterResponse, nil, err
 	}
-
 	if resp.IsError() {
-		msg := resultError.Error.Message
-		if msg == "" {
-			msg = "unknown error from OpenRouter"
-		}
-		utils.Log.Info("OpenRouter API error", "status", resp.StatusCode(), "error", msg)
-		return nil, &resultError, errors.New(msg)
+		return openRouterResponse, &resultError, nil
 	}
-
-	// Cache response and token usage to Redis
-	ttl := 5 * time.Hour
-	cleanJSON, errClean := utils.CleanJSONResponse(openRouterResponse.Choices[0].Message.Content)
-	if errClean != nil {
-		utils.Log.Info("Failed to clean JSON from OpenRouter", "error", errClean)
-	} else {
-		utils.Log.Info("Caching cleaned response", "key", keyPromptValue, "ttl", ttl)
-		if _, err := a.RedisClient.Set(ctx, keyPromptValue, cleanJSON, ttl).Result(); err != nil {
-			utils.Log.Info("Failed to cache response", "error", err)
-		}
-	}
-
-	tokenUsageStr, err := utils.StructToString(openRouterResponse.Usage)
-	if err != nil {
-		utils.Log.Error("Failed to convert token usage to string", "error", err)
-		return nil, nil, fmt.Errorf("failed to convert token usage to string: %w", err)
-	}
-
-	if _, err := a.RedisClient.Set(ctx, tokenUsageKey, tokenUsageStr, ttl).Result(); err != nil {
-		utils.Log.Error("Failed to cache token usage", "error", err)
-	}
-
-	// Unmarshal the response content into ItineraryResponse
-	if err := json.Unmarshal([]byte(cleanJSON), &itineraryResponse); err != nil {
-		utils.Log.Error("Failed to unmarshal OpenRouter response", "error", err, "response", cleanJSON)
-		return nil, nil, fmt.Errorf("failed to unmarshal OpenRouter response: %w", err)
-	}
-
-	return &sharedDTO.ItineraryFormattedResponse{
-		Result: itineraryResponse,
-		Usage:  openRouterResponse.Usage,
-	}, nil, nil
+	return openRouterResponse, nil, nil
 }
