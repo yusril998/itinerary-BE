@@ -25,4 +25,6 @@ func SetupRoutes(app *fiber.App, database *database.Database, cfg *config.Config
 	aiHandler := handlers.NewAIHandler(aiUsecase, validate)
 
 	agent.SetupAIAgentRoutes(api, aiHandler)
+
+	//Other Setup routes here
 }

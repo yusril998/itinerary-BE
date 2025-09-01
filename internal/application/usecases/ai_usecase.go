@@ -29,13 +29,6 @@ func NewAIUseCase(aiRepo repositories.AIRepository, cfg config.Config, client re
 	}
 }
 
-func (a *AIUsecase) SetRedis(ctx context.Context, key string, value interface{}, duration time.Duration) error {
-	if err := a.RedisClient.Set(ctx, key, value, duration).Err(); err != nil {
-		return err
-	}
-	return nil
-}
-
 func (a *AIUsecase) GetRedis(ctx context.Context, key string) (string, error) {
 	result, err := a.RedisClient.Get(ctx, key).Result()
 	if err != nil {
