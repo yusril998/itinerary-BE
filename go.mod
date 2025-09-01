@@ -1,4 +1,4 @@
-module itinerary_ai
+module github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI
 
 go 1.24
 

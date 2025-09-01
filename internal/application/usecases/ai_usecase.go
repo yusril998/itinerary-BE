@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
-	"itinerary_ai/internal/infrastructure/repositories"
-	"itinerary_ai/pkg/config"
-	"itinerary_ai/pkg/utils"
 	"time"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
 
 	"github.com/redis/go-redis/v9"
 	"resty.dev/v3"

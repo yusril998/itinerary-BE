@@ -3,9 +3,9 @@ package handlers
 import (
 	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
 
-	"itinerary_ai/internal/application/usecases"
-	"itinerary_ai/internal/handler/response"
-	"itinerary_ai/internal/interfaces/http/validators"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/usecases"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/handler/response"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/validators"
 
 	ut "github.com/go-playground/universal-translator"
 	"github.com/gofiber/fiber/v2"

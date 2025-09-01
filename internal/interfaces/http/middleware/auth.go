@@ -1,11 +1,12 @@
 package middleware
 
 import (
-	"itinerary_ai/internal/handler/response"
 	"strings"
 
-	"itinerary_ai/pkg/config"
-	"itinerary_ai/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/handler/response"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 
 	"github.com/gofiber/fiber/v2"
 )

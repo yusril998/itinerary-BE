@@ -2,11 +2,12 @@ package database
 
 import (
 	"fmt"
+	"log"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-	"itinerary_ai/pkg/config"
-	"log"
 )
 
 type Database struct {

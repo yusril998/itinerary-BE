@@ -1,8 +1,9 @@
 package redis
 
 import (
-	"itinerary_ai/pkg/config"
 	"log"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
 
 	"github.com/redis/go-redis/v9"
 )

@@ -2,9 +2,10 @@ package repositories
 
 import (
 	"context"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/entities"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
 	"gorm.io/gorm"
-	"itinerary_ai/internal/domain/entities"
-	"itinerary_ai/internal/domain/repositories"
 )
 
 type userRepository struct {

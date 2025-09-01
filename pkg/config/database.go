@@ -2,7 +2,8 @@ package config
 
 import (
 	"fmt"
-	"itinerary_ai/pkg/utils"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 )
 
 type DatabaseConfig struct {

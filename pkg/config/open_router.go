@@ -1,7 +1,7 @@
 package config
 
 import (
-	"itinerary_ai/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 )
 
 type OpenRouterConfig struct {

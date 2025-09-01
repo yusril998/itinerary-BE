@@ -1,14 +1,14 @@
 package routes
 
 import (
-	"itinerary_ai/internal/application/usecases"
-	"itinerary_ai/internal/infrastructure/database"
-	"itinerary_ai/internal/infrastructure/repositories"
-	"itinerary_ai/internal/interfaces/http/handlers"
-	"itinerary_ai/internal/interfaces/http/middleware"
-	"itinerary_ai/internal/interfaces/http/routes/agent"
-	"itinerary_ai/internal/interfaces/http/validators"
-	"itinerary_ai/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/usecases"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/database"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/handlers"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/middleware"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/routes/agent"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/validators"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/redis/go-redis/v9"

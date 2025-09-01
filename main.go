@@ -2,12 +2,13 @@ package main
 
 import (
 	"errors"
-	"itinerary_ai/internal/handler/response"
-	"itinerary_ai/internal/infrastructure/database"
-	"itinerary_ai/internal/infrastructure/redis"
-	"itinerary_ai/internal/interfaces/http/routes"
-	"itinerary_ai/pkg/config"
 	"log"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/handler/response"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/database"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/redis"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/routes"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"

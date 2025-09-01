@@ -2,7 +2,8 @@ package repositories
 
 import (
 	"context"
-	"itinerary_ai/internal/domain/entities"
+
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/entities"
 )
 
 type UserRepository interface {

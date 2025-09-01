@@ -1,9 +1,9 @@
 package agent
 
 import (
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/handlers"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/middleware"
 	"github.com/gofiber/fiber/v2"
-	"itinerary_ai/internal/interfaces/http/handlers"
-	"itinerary_ai/internal/interfaces/http/middleware"
 )
 
 func SetupAIAgentRoutes(api fiber.Router, handler *handlers.AIHandler) {
