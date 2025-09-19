@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 )
@@ -20,4 +21,14 @@ func init() {
 		return
 	}
 	Log = slog.New(slog.NewTextHandler(logFile, nil))
+}
+
+func Info(msg string, args ...any) {
+	Log.Info(msg, args...)
+	fmt.Println(msg)
+}
+
+func Error(msg string, args ...any) {
+	Log.Error(msg, args...)
+	fmt.Printf("ERROR: "+msg+"\n", args...)
 }
