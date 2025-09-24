@@ -5,8 +5,8 @@ import (
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/handler/response"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 
 	"github.com/gofiber/fiber/v2"
 )

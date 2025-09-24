@@ -3,7 +3,7 @@ package redis
 import (
 	"log"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 
 	"github.com/redis/go-redis/v9"
 )

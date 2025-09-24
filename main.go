@@ -8,7 +8,7 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/database"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/redis"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/routes"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"

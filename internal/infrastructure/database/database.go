@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"

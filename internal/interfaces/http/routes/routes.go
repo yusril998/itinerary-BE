@@ -8,7 +8,7 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/middleware"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/routes/agent"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/validators"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/redis/go-redis/v9"
