@@ -76,7 +76,7 @@ func (a *AIUsecase) requestOpenRouter(keyPromptValue string) (sharedDTO.OpenRout
 		Messages: []sharedDTO.OpenRouterMessage{
 			{
 				Role:    "system",
-				Content: utils.ReadFile("internal/resources/prompts/system_prompt.txt"),
+				Content: utils.ReadFile("../../internal/resources/prompts/system_prompt.txt"),
 			},
 			{
 				Role:    "user",
