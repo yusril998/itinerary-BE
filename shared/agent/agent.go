@@ -11,6 +11,7 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/resources"
 	"github.com/redis/go-redis/v9"
 	"resty.dev/v3"
 )
@@ -76,7 +77,7 @@ func (a *AIUsecase) requestOpenRouter(keyPromptValue string) (sharedDTO.OpenRout
 		Messages: []sharedDTO.OpenRouterMessage{
 			{
 				Role:    "system",
-				Content: utils.ReadFile("internal/resources/prompts/system_prompt.txt"),
+				Content: resources.SystemPrompt,
 			},
 			{
 				Role:    "user",
