@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
@@ -61,10 +59,6 @@ func (a *AIUsecase) getCachedItinerary(ctx context.Context, keyPromptValue, toke
 		Usage:  tokenUsage,
 	}, nil
 }
-func getPromptPath() string {
-	wd, _ := os.Getwd()
-	return filepath.Join(wd, "internal", "resources", "prompts", "system_prompt.txt")
-}
 func (a *AIUsecase) requestOpenRouter(keyPromptValue string) (sharedDTO.OpenRouterResponse, *sharedDTO.OpenRouterError, error) {
 	var openRouterResponse sharedDTO.OpenRouterResponse
 	var resultError sharedDTO.OpenRouterError
@@ -82,7 +76,7 @@ func (a *AIUsecase) requestOpenRouter(keyPromptValue string) (sharedDTO.OpenRout
 		Messages: []sharedDTO.OpenRouterMessage{
 			{
 				Role:    "system",
-				Content: utils.ReadFile(getPromptPath()),
+				Content: utils.ReadFile("internal/resources/prompts/system_prompt.txt"),
 			},
 			{
 				Role:    "user",
