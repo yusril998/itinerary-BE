@@ -11,7 +11,6 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/resources"
 	"github.com/redis/go-redis/v9"
 	"resty.dev/v3"
 )
@@ -77,7 +76,7 @@ func (a *AIUsecase) requestOpenRouter(keyPromptValue string) (sharedDTO.OpenRout
 		Messages: []sharedDTO.OpenRouterMessage{
 			{
 				Role:    "system",
-				Content: resources.SystemPrompt,
+				Content: utils.ReadFile("internal/resources/prompts/system_prompt.txt"),
 			},
 			{
 				Role:    "user",
@@ -132,6 +131,11 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 		return nil, resultError, errors.New(msg)
 	}
 
+	// 👉 Dump raw response
+	utils.Log.Info("RAW RESPONSE GEMINI", "content", openRouterResponse.Choices[0].Message.Content)
+
+	// hentikan eksekusi di sini, jangan lanjut unmarshal
+	return nil, nil, errors.New("dump only: lihat log untuk raw response")
 	// Cache response and token usage to Redis
 	ttl := 5 * time.Hour
 	cleanJSON, errClean := utils.CleanJSONResponse(openRouterResponse.Choices[0].Message.Content)
