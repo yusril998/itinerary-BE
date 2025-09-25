@@ -136,7 +136,8 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	utils.Log.Info("RAW RESPONSE GEMINI", "content", openRouterResponse.Choices[0].Message.Content)
 
 	// hentikan eksekusi di sini, jangan lanjut unmarshal
-	return nil, nil, errors.New("dump only: lihat log untuk raw response")
+	return nil, nil, errors.New("dump only: " + openRouterResponse.Choices[0].Message.Content)
+
 	// Cache response and token usage to Redis
 	ttl := 5 * time.Hour
 	cleanJSON, errClean := utils.CleanJSONResponse(openRouterResponse.Choices[0].Message.Content)
