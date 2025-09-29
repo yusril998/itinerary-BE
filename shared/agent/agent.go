@@ -205,7 +205,7 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 			utils.Log.Info("Failed to cache response", "error", err)
 		}
 	}
-	tokenUsageStr, _ := utils.StructToString(openRouterResponse.Usage)
+	tokenUsageStr, _ = utils.StructToString(openRouterResponse.Usage)
 	if _, err = a.RedisClient.Set(ctx, tokenUsageKey, tokenUsageStr, ttl).Result(); err != nil {
 		utils.Log.Error("Failed to cache token usage", "error", err)
 	}
