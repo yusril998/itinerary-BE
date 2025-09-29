@@ -39,11 +39,14 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 	if err != nil {
 		return nil, err
 	}
-	endpoint := fmt.Sprintf("%s/v2/shopping/flight-offers?originLocationCode=%s&destinationLocationCode=%s&departureDate=%s&adults=1&currencyCode=%s&max=%d",
-		c.BaseURL, origin, dest, date, currency, max)
+	endpoint := fmt.Sprintf("%s/v2/shopping/flight-offers?originLocationCode=%s&destinationLocationCode=%s&departureDate=%s&adults=1&currencyCode=%s",
+		c.BaseURL, origin, dest, date, currency)
+
 	if maxPrice != "" {
 		endpoint += "&maxPrice=" + maxPrice
 	}
+
+	endpoint += fmt.Sprintf("&max=%d", max)
 
 	var fo sharedDTO.FlightOffersResp
 	resp, err := resty.New().R().
@@ -57,7 +60,6 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 		return nil, errors.New("no flight offers found for the query")
 	}
 
-	// pilih termurah berdasarkan GrandTotal
 	best := -1.0
 	var pick sharedDTO.FlightPick
 	for _, d := range fo.Data {
@@ -69,7 +71,6 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 		if best < 0 || val < best {
 			best = val
 			air := ""
-			// coba ambil carrier dari segment pertama (operating/marketing)
 			if len(d.Itineraries) > 0 && len(d.Itineraries[0].Segments) > 0 {
 				air = d.Itineraries[0].Segments[0].CarrierCode
 			}
