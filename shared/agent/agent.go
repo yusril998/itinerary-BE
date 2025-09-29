@@ -185,25 +185,20 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	if err != nil {
 		utils.Log.Info("Amadeus search failed", "err", err)
 	} else {
-		// Konversi harga kalau schema AI minta USD
-		priceUSD := utils.ConvertToUSD(flightPick.Total, currency)
 
-		// Update journey → Departure
 		itineraryResponse.Journey.Departure.City = origin
 		itineraryResponse.Journey.Departure.Destination = dest
 		itineraryResponse.Journey.Departure.Transport = fmt.Sprintf("Flight • %s (%s)", flightPick.AirlineName, flightPick.AirlineCode)
 		itineraryResponse.Journey.Departure.Price = int(flightPick.Total)
-		// Update journey → Return (pakai harga sama untuk simplifikasi)
+
 		itineraryResponse.Journey.Return.City = dest
 		itineraryResponse.Journey.Return.Destination = origin
 		itineraryResponse.Journey.Return.Transport = fmt.Sprintf("Flight • %s (%s)", flightPick.AirlineName, flightPick.AirlineCode)
 		itineraryResponse.Journey.Return.Price = int(flightPick.Total)
 
-		// Hitung ulang total
 		itineraryResponse.Total = utils.RecalculateTotal(itineraryResponse)
 	}
 
-	// 5. Cache hasil final
 	finalJSONBytes, _ := json.Marshal(itineraryResponse)
 	if len(finalJSONBytes) > 0 {
 		if _, err = a.RedisClient.Set(ctx, keyPromptValue, string(finalJSONBytes), ttl).Result(); err != nil {
