@@ -3,8 +3,8 @@ Follow this exact base schema, but you MAY add extra fields inside objects (they
 
 {
   "journey": {
-    "departure": { "city": "", "destination": "", "transport": "", "price": 0 },
-    "return":    { "city": "", "destination": "", "transport": "", "price": 0 }
+    "departure": { "city": "", "destination": "" },
+    "return":    { "city": "", "destination": "" }
   },
   "accommodation": { "name": "", "nights": 0, "room_type": "", "price": 0 },
   "days": [
