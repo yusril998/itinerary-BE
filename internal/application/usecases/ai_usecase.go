@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/config"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
 
 	"github.com/redis/go-redis/v9"

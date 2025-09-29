@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/shared/third_party/amadeus"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/resources"
@@ -132,12 +134,6 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 		return nil, resultError, errors.New(msg)
 	}
 
-	// 👉 Dump raw response
-	utils.Log.Info("RAW RESPONSE GEMINI", "content", openRouterResponse.Choices[0].Message.Content)
-
-	// hentikan eksekusi di sini, jangan lanjut unmarshal
-	return nil, nil, errors.New("dump only: " + openRouterResponse.Choices[0].Message.Content)
-
 	// Cache response and token usage to Redis
 	ttl := 5 * time.Hour
 	cleanJSON, errClean := utils.CleanJSONResponse(openRouterResponse.Choices[0].Message.Content)
@@ -165,6 +161,61 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 		utils.Log.Error("Failed to unmarshal OpenRouter response", "error", err, "response", cleanJSON)
 		return nil, nil, fmt.Errorf("failed to unmarshal OpenRouter response: %w", err)
 	}
+
+	ama := amadeus.Client{
+		BaseURL: a.Config.Amadeus.BaseURL, 
+		Key:     a.Config.Amadeus.Key,
+		Secret:  a.Config.Amadeus.Secret,
+	}
+
+	origin := dto.IATAFrom
+	dest := dto.IATAReturn
+	date := dto.StartDate
+	if date == "" {
+		date = time.Now().AddDate(0, 0, 7).Format("2006-01-02") 
+	}
+	currency := dto.Currency
+	if currency == "" {
+		currency = "USD"
+	}
+	maxPrice := strconv.Itoa(dto.Budget)
+	maxOffers := 5
+
+	flightPick, err := ama.SearchCheapest(origin, dest, date, currency, maxOffers, maxPrice)
+	if err != nil {
+		utils.Log.Info("Amadeus search failed", "err", err)
+	} else {
+		// Konversi harga kalau schema AI minta USD
+		priceUSD := utils.ConvertToUSD(flightPick.Total, currency)
+
+		// Update journey → Departure
+		itineraryResponse.Journey.Departure.City = origin
+		itineraryResponse.Journey.Departure.Destination = dest
+		itineraryResponse.Journey.Departure.Transport = fmt.Sprintf("Flight • %s (%s)", flightPick.AirlineName, flightPick.AirlineCode)
+		itineraryResponse.Journey.Departure.Price = priceUSD
+
+		// Update journey → Return (pakai harga sama untuk simplifikasi)
+		itineraryResponse.Journey.Return.City = dest
+		itineraryResponse.Journey.Return.Destination = origin
+		itineraryResponse.Journey.Return.Transport = fmt.Sprintf("Flight • %s (%s)", flightPick.AirlineName, flightPick.AirlineCode)
+		itineraryResponse.Journey.Return.Price = priceUSD
+
+		// Hitung ulang total
+		itineraryResponse.Total = utils.RecalculateTotal(itineraryResponse)
+	}
+
+	// 5. Cache hasil final
+	finalJSONBytes, _ := json.Marshal(itineraryResponse)
+	if len(finalJSONBytes) > 0 {
+		if _, err := a.RedisClient.Set(ctx, keyPromptValue, string(finalJSONBytes), ttl).Result(); err != nil {
+			utils.Log.Info("Failed to cache response", "error", err)
+		}
+	}
+	tokenUsageStr, _ := utils.StructToString(openRouterResponse.Usage)
+	if _, err := a.RedisClient.Set(ctx, tokenUsageKey, tokenUsageStr, ttl).Result(); err != nil {
+		utils.Log.Error("Failed to cache token usage", "error", err)
+	}
+
 
 	return &sharedDTO.ItineraryFormattedResponse{
 		Result: itineraryResponse,

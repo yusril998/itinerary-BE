@@ -14,7 +14,7 @@ require (
 )
 
 require (
-	github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED v0.0.0-20250924063616-ba9d5d472a0a
+	github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED v0.0.0-20250929074558-d779e8ac43d6
 	github.com/go-playground/locales v0.14.1
 	github.com/go-playground/universal-translator v0.18.1
 	github.com/go-playground/validator/v10 v10.27.0
@@ -48,6 +48,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.0.5 // indirect
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
+	github.com/go-resty/resty/v2 v2.16.5 // indirect
 	github.com/golang-jwt/jwt/v4 v4.5.2 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/google/s2a-go v0.1.9 // indirect
