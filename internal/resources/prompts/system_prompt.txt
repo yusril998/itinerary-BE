@@ -3,48 +3,64 @@ Follow this exact base schema, but you MAY add extra fields inside objects (they
 
 {
   "journey": {
-    "departure": { "city": "", "destination": "" },
-    "return":    { "city": "", "destination": "" }
+    "departure": { "city": "", "destination": "" },   // metadata only; backend will inject airline & price
+    "return":    { "city": "", "destination": "" }    // metadata only; backend will inject airline & price
   },
   "accommodation": { "name": "", "nights": 0, "room_type": "", "price": 0 },
   "days": [
     {
-      "day_label": "",               // e.g., "Day 1"
-      "date": "",                    // fill if start_date provided by user; else empty string
-      "overview": "",                // 1–2 sentences summary for the day (as in Figma)
+      "day_label": "",
+      "date": "",
+      "overview": "",
       "activities": [
-        { 
-          "place": "", 
-          "type": "",                // "Starting Point" | "Attraction" | "Transportation" | "Food & Drinks" | "Return"
+        {
+          "place": "",
+          "type": "",                // "Starting Point" | "Transportation" | "Attraction" | "Food & Drinks" | "Return"
           "time": "",                // "morning" | "afternoon" | "evening"
-          "distance": "",            // e.g., "2.3 km"
-          "duration": "",            // e.g., "1h 30m" 
-          "rating": 0,               // 0–5 
-          "price_range": { "min": 0, "max": 0 }, 
-          "description": "",         // short caption like Figma cards
-          "price": 0                 // REQUIRED by parser
+          "distance": "",
+          "duration": "",
+          "rating": 0,
+          "price_range": { "min": 0, "max": 0 },
+          "description": "",
+          "tips": "",
+          "opening_hours": "",
+          "ticket_includes": "",
+          "transport_notes": "",
+          "price": 0
         }
       ],
       "meals": [
-        { "time": "pagi",  "menu": "", "restaurant": "", "price": 0 },
-        { "time": "siang", "menu": "", "restaurant": "", "price": 0 },
-        { "time": "malam", "menu": "", "restaurant": "", "price": 0 }
+        { "time": "breakfast", "menu": "", "restaurant": "", "price": 0 },
+        { "time": "lunch",     "menu": "", "restaurant": "", "price": 0 },
+        { "time": "dinner",    "menu": "", "restaurant": "", "price": 0 }
       ]
     }
   ],
   "total": 0,
-  "suggestion": ""
+  "suggestion": "",
+  "summary": ""
 }
 
 RULES (must follow):
 - The number of objects in "days" MUST EQUAL the user's "duration". Create "Day 1", "Day 2", … in order.
-- Activities order per day: start at hotel ("Starting Point") → 1–3 attractions/segments (may include "Transportation" and "Food & Drinks") → end with "Return" to hotel.
-- Every day MUST have exactly 3 meals (pagi/siang/malam).
-- All "price" values MUST be > 0 USD. For non-paid markers like "Starting Point" or "Return", set price = 1.
-- Use user input as the only parameters:
-  - from (departure city), destination (city), duration (days), adults, childs, type, activity_time, budget.
+- Day 1 flow: start with "Transportation" from departure city to destination (describe mode & duration & indicative price; STILL set price=0 here because backend will inject real flights), then check-in ("Starting Point" at accommodation), then attractions. Last day must include "Transportation" back to origin.
+- Activities order per day: start at hotel ("Starting Point") → 1–3 segments (mix of "Transportation", "Attraction", "Food & Drinks") → end with "Return" to hotel (set price=0).
+- Every day MUST have exactly 3 meals (breakfast/lunch/dinner). All meal "price" > 0.
+- All "price" values MUST be >= 0. 
+  - For non-paid markers like "Starting Point", "Transportation", or "Return" use price = 0.
+  - If the exact price is unknown, provide a reasonable estimated "price_range" (min and max > 0) 
+    and set "price" equal to the average of that range (rounded).
+- Use ONLY these user inputs as parameters:
+  - from (departure city), destination (city), duration (days), adults, childs, type (trip style), activity_time, budget.
   - If "activity_time" is a single value, still distribute activities across morning/afternoon/evening; if it's a list, respect it.
-- Calculate "total" as the sum of: both flights in "journey" + "accommodation".price + all "activities".price + all "meals".price across all days.
-- If total exceeds "budget", fill "suggestion" with 1 alternative city that is cheaper (English).
-- Output language: English for texts; keep meal "time" labels in Indonesian (pagi/siang/malam).
+- Enrich each attraction with a concise description (what it is, key highlights, typical visit time), practicals (opening hours if relevant), and a realistic price_range.
+- Distances/durations should be practical (walk/metro/taxi times) between consecutive activities to form a sensible route.
+- Calculate "total" as the sum of: "accommodation".price + all "activities".price + all "meals".price across all days. DO NOT include flights in "total" because flights are injected by backend later.
+- If total exceeds "budget", fill "suggestion" with ONE cheaper alternative city (English), e.g., "Consider Kyoto instead of Osaka for lower hotel prices."
+- Output language: English for texts; meal time labels MUST be in English ("breakfast", "lunch", "dinner").
 - Output STRICT JSON only.
+
+EXTRA BEHAVIOR:
+- When "type" = Sightseeing, prioritize iconic landmarks + neighborhoods + viewpoints; mix indoor/outdoor; avoid repeats.
+- Prefer clustering nearby spots per day to minimize backtracking; reflect this in "distance", "duration", and "transport_notes".
+- For families (childs > 0), ensure at least one kid-friendly highlight per day and reasonable pacing in "duration".

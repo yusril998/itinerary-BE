@@ -89,6 +89,8 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 
 	dto.ToLower()
 	keyPromptValue, err := utils.StructToString(dto)
+
+
 	if err != nil {
 		utils.Log.Error("Failed to generate cache key", "error", err)
 		return nil, nil, err
@@ -138,6 +140,7 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 
 	// Unmarshal the response content into ItineraryResponse
 	var itineraryResponse sharedDTO.ItineraryResponse
+		fmt.Println("Data promt:", itineraryResponse)
 	if err := json.Unmarshal([]byte(cleanJSON), &itineraryResponse); err != nil {
 		utils.Log.Error("Failed to unmarshal OpenRouter response", "error", err, "response", cleanJSON)
 		return nil, nil, fmt.Errorf("failed to unmarshal OpenRouter response: %w", err)

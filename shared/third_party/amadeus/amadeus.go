@@ -2,10 +2,10 @@
 package amadeus
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
 	"github.com/go-resty/resty/v2"
 )
@@ -57,7 +57,7 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 		return nil, err
 	}
 	if resp.IsError() || len(fo.Data) == 0 {
-		return nil, errors.New("no flight offers found for the query")
+		utils.Log.Info("no flight offers found for the query", err)
 	}
 
 	best := -1.0
@@ -84,7 +84,7 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 		}
 	}
 	if best < 0 {
-		return nil, errors.New("failed to parse any price")
+		utils.Log.Info("failed to parse any price", err)
 	}
 	return &pick, nil
 }
