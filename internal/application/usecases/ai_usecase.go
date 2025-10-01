@@ -166,23 +166,72 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	maxOffers := 5
 
 	flightPick, err := ama.SearchCheapest(origin, dest, date, currency, maxOffers, maxPrice)
-	
+	fmt.Println("flightPick:", flightPick)
 	if err != nil {
 		utils.Log.Info("Amadeus search failed", "err", err)
 	 	return nil, nil, fmt.Errorf("failed to connect Amadeus: %w", err)
 	} else {
+		// Jika lebih 1 hari
+		if len(itineraryResponse.Days) > 0 {
+			// flight berangkat
+			    airlineName := flightPick.AirlineName
+				if airlineName == "" {
+					airlineName = "Flight"
+				}
 
-		itineraryResponse.Journey.Departure.City = origin
-		itineraryResponse.Journey.Departure.Destination = dest
-		itineraryResponse.Journey.Departure.Transport = fmt.Sprintf("Flight • %s (%s)", flightPick.AirlineName, flightPick.AirlineCode)
-		itineraryResponse.Journey.Departure.Price = int(flightPick.Total)
+				airlineCode := flightPick.AirlineCode
+				if airlineCode == "" {
+					airlineCode = "-"
+				}
+			departFlight := sharedDTO.Activity{
+				Category:    "Transportation-Flight",
+				Label:       fmt.Sprintf("Flight %s → %s", origin, dest),
+				Title:       fmt.Sprintf("%s (%s)", airlineName, airlineCode),
+				Time:        "morning",
+				Duration:    "varies",
+				Price:       int(flightPick.Total),
+				AirlineName: flightPick.AirlineName,
+				AirlineCode: flightPick.AirlineCode,
+				Currency:    flightPick.Currency,
+				Description: fmt.Sprintf("Flight with %s from %s to %s", flightPick.AirlineName, origin, dest),
+			}
 
-		itineraryResponse.Journey.Return.City = dest
-		itineraryResponse.Journey.Return.Destination = origin
-		itineraryResponse.Journey.Return.Transport = fmt.Sprintf("Flight • %s (%s)", flightPick.AirlineName, flightPick.AirlineCode)
-		itineraryResponse.Journey.Return.Price = int(flightPick.Total)
+			itineraryResponse.Days[0].Activities = append([]sharedDTO.Activity{departFlight}, itineraryResponse.Days[0].Activities...)
+		}
+
+		// lebih dari 1 hari
+		if len(itineraryResponse.Days) > 1 {
+			lastIdx := len(itineraryResponse.Days) - 1
+
+			//  flight pulang
+			    airlineName := flightPick.AirlineName
+				if airlineName == "" {
+					airlineName = "Flight"
+				}
+
+				airlineCode := flightPick.AirlineCode
+				if airlineCode == "" {
+					airlineCode = "-"
+				}
+			returnFlight := sharedDTO.Activity{
+				Category:    "Transportation-Flight",
+				Label:       fmt.Sprintf("Flight %s → %s", dest, origin),
+				Title:       fmt.Sprintf("%s (%s)", airlineName, airlineCode),
+				Time:        "evening",
+				Duration:    "varies",
+				Price:       int(flightPick.Total), 
+				AirlineName: flightPick.AirlineName,
+				AirlineCode: flightPick.AirlineCode,
+				Currency:    flightPick.Currency,
+				Description: fmt.Sprintf("Return flight with %s from %s to %s", flightPick.AirlineName, dest, origin),
+			}
+
+			// Tambahkan di akhir hari terakhir
+			itineraryResponse.Days[lastIdx].Activities = append(itineraryResponse.Days[lastIdx].Activities, returnFlight)
+		}
 
 		itineraryResponse.Total = utils.RecalculateTotal(itineraryResponse)
+
 	}
 
 	finalJSONBytes, _ := json.Marshal(itineraryResponse)
