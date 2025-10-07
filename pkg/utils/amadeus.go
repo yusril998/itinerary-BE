@@ -7,8 +7,9 @@ func RecalculateTotal(resp dto.ItineraryResponse) int {
 
 	for _, d := range resp.Days {
 		for _, a := range d.Activities {
-			
-			total += a.Price
+			if a.Price > 0 {
+				total += a.Price
+			}
 		}
 	}
 
