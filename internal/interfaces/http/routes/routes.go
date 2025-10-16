@@ -24,6 +24,8 @@ func SetupRoutes(app *fiber.App, database *database.Database, cfg *config.Config
 	aiUsecase := usecases.NewAIUseCase(AIRepo, *cfg, *redisClient)
 	aiHandler := handlers.NewAIHandler(aiUsecase, validate)
 
+	agent.RegisterTripRoutesV2(app)
+
 	agent.SetupAIAgentRoutes(api, aiHandler)
 
 	//Other Setup routes here

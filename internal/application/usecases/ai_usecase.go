@@ -67,7 +67,7 @@ func (a *AIUsecase) TestStoreRedis(dto sharedDTO.ItineraryPrompt) {
 		utils.Log.Info("Cache miss", "key", value)
 	}
 
-	value2, err := utils.StructToString(sharedDTO.GenerateOpenRouterResponseExample())
+	value2, _ := utils.StructToString(sharedDTO.GenerateOpenRouterResponseExample())
 
 	ttl := time.Duration(1) * time.Minute
 	utils.Log.Info("Caching response", "key", value, "ttl", ttl)
@@ -89,7 +89,6 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 
 	dto.ToLower()
 	keyPromptValue, err := utils.StructToString(dto)
-
 
 	if err != nil {
 		utils.Log.Error("Failed to generate cache key", "error", err)
@@ -140,14 +139,14 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 
 	// Unmarshal the response content into ItineraryResponse
 	var itineraryResponse sharedDTO.ItineraryResponse
-		fmt.Println("Data promt:", itineraryResponse)
+	fmt.Println("Data promt:", itineraryResponse)
 	if err := json.Unmarshal([]byte(cleanJSON), &itineraryResponse); err != nil {
 		utils.Log.Error("Failed to unmarshal OpenRouter response", "error", err, "response", cleanJSON)
 		return nil, nil, fmt.Errorf("failed to unmarshal OpenRouter response: %w", err)
 	}
 
 	ama := amadeus.Client{
-		BaseURL: a.Config.Amadeus.BaseURL, 
+		BaseURL: a.Config.Amadeus.BaseURL,
 		Key:     a.Config.Amadeus.Key,
 		Secret:  a.Config.Amadeus.Secret,
 	}
@@ -156,7 +155,7 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	dest := dto.IATAReturn
 	date := dto.StartDate
 	if date == "" {
-		date = time.Now().AddDate(0, 0, 7).Format("2006-01-02") 
+		date = time.Now().AddDate(0, 0, 7).Format("2006-01-02")
 	}
 	currency := dto.Currency
 	if currency == "" {
@@ -169,20 +168,20 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	fmt.Println("flightPick:", flightPick)
 	if err != nil {
 		utils.Log.Info("Amadeus search failed", "err", err)
-	 	return nil, nil, fmt.Errorf("failed to connect Amadeus: %w", err)
+		return nil, nil, fmt.Errorf("failed to connect Amadeus: %w", err)
 	} else {
 		// Jika lebih 1 hari
 		if len(itineraryResponse.Days) > 0 {
 			// flight berangkat
-			    airlineName := flightPick.AirlineName
-				if airlineName == "" {
-					airlineName = "Flight"
-				}
+			airlineName := flightPick.AirlineName
+			if airlineName == "" {
+				airlineName = "Flight"
+			}
 
-				airlineCode := flightPick.AirlineCode
-				if airlineCode == "" {
-					airlineCode = "-"
-				}
+			airlineCode := flightPick.AirlineCode
+			if airlineCode == "" {
+				airlineCode = "-"
+			}
 			departFlight := sharedDTO.Activity{
 				Category:    "Transportation-Flight",
 				Label:       fmt.Sprintf("Flight %s → %s", origin, dest),
@@ -204,22 +203,22 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 			lastIdx := len(itineraryResponse.Days) - 1
 
 			//  flight pulang
-			    airlineName := flightPick.AirlineName
-				if airlineName == "" {
-					airlineName = "Flight"
-				}
+			airlineName := flightPick.AirlineName
+			if airlineName == "" {
+				airlineName = "Flight"
+			}
 
-				airlineCode := flightPick.AirlineCode
-				if airlineCode == "" {
-					airlineCode = "-"
-				}
+			airlineCode := flightPick.AirlineCode
+			if airlineCode == "" {
+				airlineCode = "-"
+			}
 			returnFlight := sharedDTO.Activity{
 				Category:    "Transportation-Flight",
 				Label:       fmt.Sprintf("Flight %s → %s", dest, origin),
 				Title:       fmt.Sprintf("%s (%s)", airlineName, airlineCode),
 				Time:        "evening",
 				Duration:    "varies",
-				Price:       int(flightPick.Total), 
+				Price:       int(flightPick.Total),
 				AirlineName: flightPick.AirlineName,
 				AirlineCode: flightPick.AirlineCode,
 				Currency:    flightPick.Currency,
@@ -244,7 +243,6 @@ func (a *AIUsecase) GenerateItineraryPrompt(dto sharedDTO.ItineraryPrompt) (*sha
 	if _, err = a.RedisClient.Set(ctx, tokenUsageKey, tokenUsageStr, ttl).Result(); err != nil {
 		utils.Log.Error("Failed to cache token usage", "error", err)
 	}
-
 
 	return &sharedDTO.ItineraryFormattedResponse{
 		Result: itineraryResponse,
