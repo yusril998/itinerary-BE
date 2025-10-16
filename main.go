@@ -38,6 +38,12 @@ func main() {
 		AllowCredentials: false,
 	}))
 
+	app.Get("/health", func(c *fiber.Ctx) error {
+		return response.Success(c, fiber.StatusOK, map[string]string{
+			"status": "ok",
+		}, "Health check passed")
+	})
+
 	routes.SetupRoutes(app, db, cfg, redisClient)
 
 	if err := app.Listen(cfg.Server.Host + ":" + cfg.Server.Port); err != nil {
