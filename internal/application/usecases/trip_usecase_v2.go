@@ -8,6 +8,7 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	"github.com/google/uuid"
 )
 
 type TripUsecaseV2 struct {
@@ -25,7 +26,7 @@ func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlan
 
 	prompt := fmt.Sprintf(
 		promptTemplate,
-		req.DestinationCity, req.Origin, req.Adults, req.StartDate, req.EndDate, req.Budget, now,
+		req.Destination, req.Departure, req.Who, req.StartDate, req.EndDate, req.Budget, now,
 	)
 
 	// model bisa diambil dari env atau default
@@ -57,24 +58,31 @@ func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlan
 			DepartTimeLocal: f.DepartTimeLocal,
 			ArriveTimeLocal: f.ArriveTimeLocal,
 			DurationMinutes: f.DurationMinutes,
-			FareUSD:         f.FareUSD,
-			Notes:           f.Notes,
+			// FareUSD:         f.FareUSD,
+			Notes: f.Notes,
 		})
 	}
 
+	out.Itinerary.TripName = req.TripName
+	out.Itinerary.Who = req.Who
+	out.Itinerary.Budget = req.Budget
+	out.Itinerary.Departure = req.Departure
 	out.Itinerary.Destination = planEntity.Itinerary.Destination
 	out.Itinerary.StartDate = planEntity.Itinerary.StartDate
 	out.Itinerary.EndDate = planEntity.Itinerary.EndDate
-	out.Itinerary.DailyBudgetEstimate = planEntity.Itinerary.DailyBudgetEstimate
-	out.Itinerary.TotalBudgetEstimate = planEntity.Itinerary.TotalBudgetEstimate
+	// out.Itinerary.DailyBudgetEstimate = planEntity.Itinerary.DailyBudgetEstimate
+	// out.Itinerary.TotalBudgetEstimate = planEntity.Itinerary.TotalBudgetEstimate
 
-	for _, d := range planEntity.Itinerary.Days {
+	for i, d := range planEntity.Itinerary.Days {
 		day := dto.ItinDayV2{
+			UUID:    uuid.New().String(),
+			Day:     fmt.Sprintf("Day %d", i+1),
 			Date:    d.Date,
 			Summary: d.Summary,
 		}
 		for _, it := range d.Items {
 			day.Items = append(day.Items, dto.ItinItemV2{
+				UUID:          uuid.New().String(),
 				Name:          it.Name,
 				Time:          it.Time,
 				Title:         it.Title,
@@ -91,7 +99,7 @@ func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlan
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)
 	}
-	out.Itinerary.Tips = planEntity.Itinerary.Tips
+	// out.Itinerary.Tips = planEntity.Itinerary.Tips
 
 	return out, nil
 }

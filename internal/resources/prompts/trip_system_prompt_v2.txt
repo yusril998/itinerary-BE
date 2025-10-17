@@ -1,7 +1,7 @@
 Kamu adalah travel planner AI profesional.
 
 Buatkan rencana perjalanan ke %s dari %s (%d orang), tanggal %s s/d %s.
-Gaya trip normal dengan total budget keseluruhan: %d IDR.
+Gaya trip normal dengan total budget keseluruhan: %s IDR.
 
 Sertakan:
 1. Perkiraan 2–3 opsi penerbangan OUTBOUND & RETURN (perkiraan, bukan data real).
@@ -30,17 +30,22 @@ Formatkan hasil HANYA dalam JSON valid dengan struktur:
      "fare_estimate": number, "notes": string}
   ],
   "itinerary": {
+    "trip_name": string,
+    "who": number,
+    "budget": string,
+    "departure": string,
     "destination": string,
     "start_date": string,
     "end_date": string,
-    "daily_budget_estimate": number,
-    "total_budget_estimate": number,
     "days": [
       {
+        "uuid": string,
+        "day": string,
         "date": string,
         "summary": string,
         "items": [
           {
+            "uuid": string,
             "name": string,
             "time": "08:00-09:00",
             "title": string,
@@ -56,8 +61,7 @@ Formatkan hasil HANYA dalam JSON valid dengan struktur:
           }
         ]
       }
-    ],
-    "tips": [string]
+    ]
   }
 }
 

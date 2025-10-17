@@ -178,3 +178,43 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 
 	return out, clean, nil
 }
+
+func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model string) ([]map[string]interface{}, string, error) {
+	body := map[string]interface{}{
+		"model": model,
+		"messages": []map[string]string{
+			{"role": "system", "content": "Balas hanya dengan JSON valid."},
+			{"role": "user", "content": prompt},
+		},
+	}
+
+	resp, err := r.client.R().SetBody(body).Post("/chat/completions")
+	if err != nil {
+		return nil, "", err
+	}
+	if resp.StatusCode() != 200 {
+		return nil, string(resp.Body()), fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
+	}
+
+	var parsed map[string]interface{}
+	if err := json.Unmarshal(resp.Body(), &parsed); err != nil {
+		return nil, string(resp.Body()), fmt.Errorf("gagal parse response: %v", err)
+	}
+
+	content := ""
+	if choices, ok := parsed["choices"].([]interface{}); ok && len(choices) > 0 {
+		first := choices[0].(map[string]interface{})
+		msg := first["message"].(map[string]interface{})
+		content = strings.TrimSpace(fmt.Sprintf("%v", msg["content"]))
+	}
+
+	clean := strings.TrimPrefix(strings.TrimSpace(content), "```json")
+	clean = strings.TrimSuffix(clean, "```")
+
+	var results []map[string]interface{}
+	if err := json.Unmarshal([]byte(clean), &results); err != nil {
+		return nil, clean, fmt.Errorf("gagal decode JSON AI: %v", err)
+	}
+
+	return results, clean, nil
+}

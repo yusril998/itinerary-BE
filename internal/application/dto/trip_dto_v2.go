@@ -1,24 +1,33 @@
 package dto
 
-// TripRequestV2 merepresentasikan payload request dari client.
+// ✅ Request baru
 type TripRequestV2 struct {
-	Origin          string `json:"origin" validate:"required"`
-	DestinationCity string `json:"destination_city" validate:"required"`
-	StartDate       string `json:"start_date" validate:"required"`
-	EndDate         string `json:"end_date" validate:"required"`
-	Adults          int    `json:"adults" validate:"required,min=1"`
-	// Style           string `json:"style"`
-	Budget int `json:"budget"`
+	TripName    string `json:"trip_name" validate:"required"`
+	Who         int    `json:"who" validate:"required,min=1"`
+	Budget      string `json:"budget" validate:"required"` // total budget dalam IDR
+	Departure   string `json:"departure" validate:"required"`
+	Destination string `json:"destination" validate:"required"`
+	StartDate   string `json:"start_date" validate:"required"`
+	EndDate     string `json:"end_date" validate:"required"`
 }
 
-// TripPlanV2 adalah bentuk response akhir ke client (disusun dari domain entity).
+// ✅ Response baru
 type TripPlanV2 struct {
-	Meta struct {
-		Disclaimer string `json:"disclaimer"`
-		Generated  string `json:"generated_at"`
-	} `json:"meta"`
-	Flights   []FlightV2  `json:"flight_options"`
-	Itinerary ItineraryV2 `json:"itinerary"`
+	TripName    string      `json:"trip_name"`
+	Who         int         `json:"who"`
+	Budget      string      `json:"budget"`
+	Departure   string      `json:"departure"`
+	Destination string      `json:"destination"`
+	StartDate   string      `json:"start_date"`
+	EndDate     string      `json:"end_date"`
+	Meta        MetaV2      `json:"meta"`
+	Flights     []FlightV2  `json:"flight_options"`
+	Itinerary   ItineraryV2 `json:"itinerary"`
+}
+
+type MetaV2 struct {
+	Disclaimer string `json:"disclaimer"`
+	Generated  string `json:"generated_at"`
 }
 
 type FlightV2 struct {
@@ -30,27 +39,31 @@ type FlightV2 struct {
 	DepartTimeLocal string  `json:"depart_time_local"`
 	ArriveTimeLocal string  `json:"arrive_time_local"`
 	DurationMinutes int     `json:"duration_minutes"`
-	FareUSD         float64 `json:"fare_estimate"`
+	FareEstimate    float64 `json:"fare_estimate"`
 	Notes           string  `json:"notes"`
 }
 
 type ItineraryV2 struct {
-	Destination         string      `json:"destination"`
-	StartDate           string      `json:"start_date"`
-	EndDate             string      `json:"end_date"`
-	DailyBudgetEstimate float64     `json:"daily_budget_estimate"`
-	TotalBudgetEstimate float64     `json:"total_budget_estimate"`
-	Days                []ItinDayV2 `json:"days"`
-	Tips                []string    `json:"tips"`
+	TripName    string      `json:"trip_name"`
+	Who         int         `json:"who"`
+	Budget      string      `json:"budget"`
+	Departure   string      `json:"departure"`
+	Destination string      `json:"destination"`
+	StartDate   string      `json:"start_date"`
+	EndDate     string      `json:"end_date"`
+	Days        []ItinDayV2 `json:"days"`
 }
 
 type ItinDayV2 struct {
+	UUID    string       `json:"uuid"`
+	Day     string       `json:"day"`
 	Date    string       `json:"date"`
 	Summary string       `json:"summary"`
 	Items   []ItinItemV2 `json:"items"`
 }
 
 type ItinItemV2 struct {
+	UUID          string  `json:"uuid"`
 	Name          string  `json:"name"`
 	Time          string  `json:"time"`
 	Title         string  `json:"title"`
@@ -61,6 +74,6 @@ type ItinItemV2 struct {
 	DistanceKM    float64 `json:"distance_km"`
 	Notes         string  `json:"notes"`
 	GoogleMapsURL string  `json:"google_maps_url"`
-	Lat           float64 `json:"lat,omitempty"`
-	Lon           float64 `json:"lon,omitempty"`
+	Lat           float64 `json:"lat"`
+	Lon           float64 `json:"lon"`
 }
