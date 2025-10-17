@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"os"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -17,13 +16,13 @@ func GenerateTripHandlerV2(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	start := time.Now()
+	// start := time.Now()
 
 	repo := infraRepo.NewTripRepositoryImplV2(getOpenRouterAPIKey())
 	uc := usecases.NewTripUsecaseV2(repo)
 
 	plan, err := uc.GenerateTripPlanV2(req)
-	duration := time.Since(start)
+	// duration := time.Since(start)
 
 	if err != nil {
 		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
@@ -31,11 +30,17 @@ func GenerateTripHandlerV2(c *fiber.Ctx) error {
 		})
 	}
 
+	// return c.JSON(fiber.Map{
+	// 	"meta":      plan.Meta,
+	// 	"flights":   plan.Flights,
+	// 	"itinerary": plan.Itinerary,
+	// 	"duration":  duration.Seconds(),
+	// })
+
 	return c.JSON(fiber.Map{
-		"meta":      plan.Meta,
-		"flights":   plan.Flights,
-		"itinerary": plan.Itinerary,
-		"duration":  duration.Seconds(),
+		"code":    200,
+		"message": "sukses",
+		"data":    plan.Itinerary,
 	})
 }
 
@@ -55,4 +60,25 @@ func getenv(k, def string) string {
 		return v
 	}
 	return def
+}
+
+func GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
+	var req dto.RecommendationRequestV2
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	repo := infraRepo.NewTripRepositoryImplV2(os.Getenv("OPENROUTER_API_KEY"))
+	usecase := usecases.NewRecommendationUsecaseV2(repo)
+
+	results, err := usecase.GenerateRecommendationsV2(req)
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.JSON(results)
 }
