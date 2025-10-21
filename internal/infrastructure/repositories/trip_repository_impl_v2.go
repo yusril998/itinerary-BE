@@ -3,6 +3,7 @@ package repositories
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -42,8 +43,27 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 	if err != nil {
 		return nil, "", err
 	}
+
+	if resp.StatusCode() == 402 || resp.StatusCode() == 429 {
+		log.Println("⚠️  OpenRouter 402: Insufficient credits, mencoba fallback ke model gratis...")
+		// Fallback model gratis
+		fallbackModel := "mistralai/mistral-7b-instruct:free"
+
+		body["model"] = fallbackModel
+		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
+		if err2 != nil {
+			return nil, "", fmt.Errorf("fallback gagal: %v", err2)
+		}
+		if resp2.StatusCode() != 200 {
+			return nil, string(resp2.Body()), fmt.Errorf("fallback juga gagal: %s", resp2.String())
+		}
+
+		// kalau berhasil, ganti resp
+		resp = resp2
+	}
+
 	if resp.StatusCode() != 200 {
-		return nil, string(resp.Body()), fmt.Errorf("openrouter HTTP %d: %s", resp.StatusCode(), resp.String())
+		return nil, string(resp.Body()), fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
 	}
 
 	// Parse “choices[0].message.content”
@@ -59,8 +79,17 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 		content = strings.TrimSpace(fmt.Sprintf("%v", msg["content"]))
 	}
 
+	// log.Println(content)
+
 	// Bersihkan backticks jika ada
 	clean := strings.TrimSpace(content)
+
+	if len(clean) < 10 {
+		log.Println("⚠️ AI tidak mengembalikan JSON yang valid. Hasil kosong:")
+		// log.Println(content)
+		return nil, clean, fmt.Errorf("AI response kosong atau tidak berbentuk JSON")
+	}
+
 	clean = strings.TrimPrefix(clean, "```json")
 	clean = strings.TrimPrefix(clean, "```JSON")
 	clean = strings.TrimPrefix(clean, "```")
@@ -192,6 +221,24 @@ func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model stri
 	if err != nil {
 		return nil, "", err
 	}
+	if resp.StatusCode() == 402 || resp.StatusCode() == 429 || resp.StatusCode() == 403 {
+		log.Println("⚠️  OpenRouter 402: Insufficient credits, mencoba fallback ke model gratis...")
+		// Fallback model gratis
+		fallbackModel := "mistralai/mistral-7b-instruct:free"
+
+		body["model"] = fallbackModel
+		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
+		if err2 != nil {
+			return nil, "", fmt.Errorf("fallback gagal: %v", err2)
+		}
+		if resp2.StatusCode() != 200 {
+			return nil, string(resp2.Body()), fmt.Errorf("fallback juga gagal: %s", resp2.String())
+		}
+
+		// kalau berhasil, ganti resp
+		resp = resp2
+	}
+
 	if resp.StatusCode() != 200 {
 		return nil, string(resp.Body()), fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
 	}
