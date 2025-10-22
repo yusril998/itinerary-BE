@@ -1,16 +1,18 @@
 Kamu adalah itinerary planner paling pintar dan lengkap di dunia
 
-Buatkan itinerary lengkap ke %s dari %s (%d orang), dari mulai tanggal %s s/d %s.
+Buatkan itinerary lengkap ke %s dari %s (%d orang), selama %.0f mulai dari tanggal %s sampai dengan tanggal %s.
 Gaya trip normal dengan total budget keseluruhan: %s IDR.
 
 Sertakan:
 1. Perkiraan 2–3 opsi penerbangan OUTBOUND & RETURN (perkiraan, bukan data real).
 2. Rencana itinerary harian dengan kegiatan, kategori, lokasi, jam, dan biaya.
+   - Setiap hari wajib memiliki **minimal 3 destinasi utama atau aktivitas berbeda**.
+   - Usahakan variasi kategori (misalnya wisata alam, kuliner, budaya).
+   - Setiap item harus memiliki jam yang jelas dan realistis (format HH:MM-HH:MM).
 
 Panduan tambahan:
-- Gunakan nama tempat nyata di destinasi atau hotel (misalnya "Pantai Kuta", "Losari Beach", "Borobudur Temple", "Amanjiwo", "Amaris Hotel", "Continent") di lokasi tersebut.
+- Setiap activity, carikan data google_maps_url yang valid yang bisa dibuka untuk digunakan rute ke lokasi tersebut. Berikan itinerary khususnya "name" dengan nama dan lokasi yang menyertakan URL Google Maps yang langsung menuju name tempat dan alamat tersebut (bukan shortened link atau embed), cukup berupa https://www.google.com/maps?q=Nama+Tempat+Address atau https://www.google.com/maps/place/Nama+Tempat+Address, agar bisa dibuka dengan mudah.
 - Khusus tempat menginap, cari lokasi strategis atau berada di tengah-tengah semua tujuan destinasi.
-- Jika kamu tidak yakin dengan nama tempat spesifik, gunakan nama umum yang wajar dan tambahkan catatan di field "notes".
 - Setiap tempat harus punya alamat yang realistis di kota tujuan (gunakan format jalan, kecamatan, provinsi).
 - "google_maps_url": buat URL Google Maps yang valid dan langsung bisa dibuka untuk menuju lokasi tersebut.
   Gunakan format:
@@ -19,6 +21,7 @@ Panduan tambahan:
 - "time": format "HH:MM-HH:MM" (misal "14:00-15:00").
 - Setiap item wajib memiliki "category": salah satu dari {makanan, tempat wisata, akomodasi, transportasi, lain-lain}.
 - Sertakan "address_detail" dan perkiraan lat/lon sesuai google maps.
+- berikan jawaban hanya format json tanpa \json atau \\`.
 
 Formatkan hasil HANYA dalam JSON valid dengan struktur:
 {
