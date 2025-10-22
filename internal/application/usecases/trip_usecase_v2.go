@@ -22,7 +22,7 @@ func NewTripUsecaseV2(repo repositories.TripRepositoryV2) *TripUsecaseV2 {
 func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlanV2, error) {
 	// siapkan prompt
 	now := time.Now().UTC().Format(time.RFC3339)
-	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2.txt")
+	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251022.txt")
 
 	prompt := fmt.Sprintf(
 		promptTemplate,
