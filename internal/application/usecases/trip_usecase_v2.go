@@ -22,11 +22,30 @@ func NewTripUsecaseV2(repo repositories.TripRepositoryV2) *TripUsecaseV2 {
 func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlanV2, error) {
 	// siapkan prompt
 	now := time.Now().UTC().Format(time.RFC3339)
-	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251022.txt")
+	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251022-01.txt")
+
+	// 🔹 Format waktu (sesuai layout Go: 2006-01-02)
+	layout := "2006-01-02"
+
+	// 🔹 Convert string ke time.Time
+	start, err := time.Parse(layout, req.StartDate)
+	if err != nil {
+		panic(err)
+	}
+	end, err := time.Parse(layout, req.EndDate)
+	if err != nil {
+		panic(err)
+	}
+
+	// 🔹 Hitung selisih
+	diff := end.Sub(start)
+
+	// 🔹 Konversi ke hari (float64)
+	days := diff.Hours() / 24
 
 	prompt := fmt.Sprintf(
 		promptTemplate,
-		req.Destination, req.Departure, req.Who, req.StartDate, req.EndDate, req.Budget, now,
+		req.Destination, req.Departure, req.Who, days, req.StartDate, req.EndDate, req.Budget, now,
 	)
 
 	// model bisa diambil dari env atau default
