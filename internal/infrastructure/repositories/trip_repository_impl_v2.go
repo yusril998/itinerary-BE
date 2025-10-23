@@ -34,22 +34,23 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 	body := map[string]interface{}{
 		"model": model,
 		"messages": []map[string]string{
-			{"role": "system", "content": "Balas hanya dengan JSON valid sesuai format."},
+			{"role": "system", "content": "Balas hanya dengan JSON valid sesuai format. Jangan sertakan teks, markdown, atau komentar di luar JSON."},
 			{"role": "user", "content": prompt},
 		},
 	}
 
 	resp, err := r.client.R().SetBody(body).Post("/chat/completions")
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("request gagal: %v", err)
 	}
 
-	if resp.StatusCode() == 402 || resp.StatusCode() == 429 {
-		log.Println("⚠️  OpenRouter 402: Insufficient credits, mencoba fallback ke model gratis...")
-		// Fallback model gratis
-		fallbackModel := "mistralai/mistral-7b-instruct:free"
+	// cek status rate limit atau no credits
+	if resp.StatusCode() == 402 || resp.StatusCode() == 429 || resp.StatusCode() == 403 {
+		log.Printf("⚠️ OpenRouter HTTP %d, mencoba fallback ke model gratis...", resp.StatusCode())
 
+		fallbackModel := "mistralai/mistral-7b-instruct:free"
 		body["model"] = fallbackModel
+
 		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
 		if err2 != nil {
 			return nil, "", fmt.Errorf("fallback gagal: %v", err2)
@@ -58,7 +59,6 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 			return nil, string(resp2.Body()), fmt.Errorf("fallback juga gagal: %s", resp2.String())
 		}
 
-		// kalau berhasil, ganti resp
 		resp = resp2
 	}
 
@@ -66,7 +66,14 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 		return nil, string(resp.Body()), fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
 	}
 
-	// Parse “choices[0].message.content”
+	// log rate limit info (optional)
+	log.Printf("📊 Rate limit: Limit=%s | Remaining=%s | Reset=%s",
+		resp.Header().Get("X-RateLimit-Limit"),
+		resp.Header().Get("X-RateLimit-Remaining"),
+		resp.Header().Get("X-RateLimit-Reset"),
+	)
+
+	// parse JSON utama
 	var parsed map[string]interface{}
 	if err := json.Unmarshal(resp.Body(), &parsed); err != nil {
 		return nil, string(resp.Body()), fmt.Errorf("gagal parse response: %v", err)
@@ -79,48 +86,39 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 		content = strings.TrimSpace(fmt.Sprintf("%v", msg["content"]))
 	}
 
-	// log.Println(content)
-
-	// Bersihkan backticks jika ada
+	// 🧹 bersihkan content AI
 	clean := strings.TrimSpace(content)
-
-	if len(clean) < 10 {
-		log.Println("⚠️ AI tidak mengembalikan JSON yang valid. Hasil kosong:")
-		// log.Println(content)
-		return nil, clean, fmt.Errorf("AI response kosong atau tidak berbentuk JSON")
-	}
-
+	// clean = strings.ReplaceAll(clean, "\n", "\\n")
 	clean = strings.TrimPrefix(clean, "```json")
 	clean = strings.TrimPrefix(clean, "```JSON")
 	clean = strings.TrimPrefix(clean, "```")
 	clean = strings.TrimSuffix(clean, "```")
 	clean = strings.TrimSpace(clean)
 
-	// Decode ke struct sementara yg “sesuai JSON”
-	type jsonPlan struct {
-		Meta struct {
-			Disclaimer string `json:"disclaimer"`
-			Generated  string `json:"generated_at"`
-		} `json:"meta"`
-		Flights []struct {
-			RouteType       string  `json:"route_type"`
-			Carrier         string  `json:"carrier"`
-			FlightNo        string  `json:"flight_no"`
-			Origin          string  `json:"origin"`
-			Destination     string  `json:"destination"`
-			DepartTimeLocal string  `json:"depart_time_local"`
-			ArriveTimeLocal string  `json:"arrive_time_local"`
-			DurationMinutes int     `json:"duration_minutes"`
-			FareUSD         float64 `json:"fare_estimate"`
-			Notes           string  `json:"notes"`
-		} `json:"flight_options"`
+	// ambil hanya bagian JSON {...}
+	start := strings.Index(clean, "{")
+	end := strings.LastIndex(clean, "}")
+	if start >= 0 && end > start {
+		clean = clean[start : end+1]
+	} else {
+		log.Println("⚠️ AI tidak mengembalikan JSON yang valid.")
+		return nil, clean, fmt.Errorf("AI tidak mengembalikan JSON yang valid")
+	}
+
+	// log raw JSON hasil pembersihan
+	log.Println("🧹 CLEAN JSON:", clean)
+
+	// decode ke struct JSON plan
+	type jsonItinerary struct {
 		Itinerary struct {
-			Destination         string  `json:"destination"`
-			StartDate           string  `json:"start_date"`
-			EndDate             string  `json:"end_date"`
-			DailyBudgetEstimate float64 `json:"daily_budget_estimate"`
-			TotalBudgetEstimate float64 `json:"total_budget_estimate"`
-			Days                []struct {
+			TripName    string `json:"trip_name"`
+			Who         int    `json:"who"`
+			Budget      string `json:"budget"`
+			Departure   string `json:"departure"`
+			Destination string `json:"destination"`
+			StartDate   string `json:"start_date"`
+			EndDate     string `json:"end_date"`
+			Days        []struct {
 				Date    string `json:"date"`
 				Summary string `json:"summary"`
 				Items   []struct {
@@ -138,42 +136,19 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 					Lon           float64 `json:"lon"`
 				} `json:"items"`
 			} `json:"days"`
-			Tips []string `json:"tips"`
 		} `json:"itinerary"`
 	}
 
-	var jp jsonPlan
+	var jp jsonItinerary
 	if err := json.Unmarshal([]byte(clean), &jp); err != nil {
 		return nil, clean, fmt.Errorf("gagal decode JSON AI: %v", err)
 	}
 
-	// Map ke entity domain
+	// mapping ke entity
 	out := &entities.TripPlan{}
-	out.Meta.Disclaimer = jp.Meta.Disclaimer
-	out.Meta.Generated = jp.Meta.Generated
-
-	// flights
-	for _, f := range jp.Flights {
-		out.Flights = append(out.Flights, entities.Flight{
-			RouteType:       f.RouteType,
-			Carrier:         f.Carrier,
-			FlightNo:        f.FlightNo,
-			Origin:          f.Origin,
-			Destination:     f.Destination,
-			DepartTimeLocal: f.DepartTimeLocal,
-			ArriveTimeLocal: f.ArriveTimeLocal,
-			DurationMinutes: f.DurationMinutes,
-			FareUSD:         f.FareUSD,
-			Notes:           f.Notes,
-		})
-	}
-
-	// itinerary
 	out.Itinerary.Destination = jp.Itinerary.Destination
 	out.Itinerary.StartDate = jp.Itinerary.StartDate
 	out.Itinerary.EndDate = jp.Itinerary.EndDate
-	out.Itinerary.DailyBudgetEstimate = jp.Itinerary.DailyBudgetEstimate
-	out.Itinerary.TotalBudgetEstimate = jp.Itinerary.TotalBudgetEstimate
 
 	for _, d := range jp.Itinerary.Days {
 		day := entities.ItinDay{
@@ -198,9 +173,8 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)
 	}
-	out.Itinerary.Tips = jp.Itinerary.Tips
 
-	// Fallback: kalau AI lupa isi generated_at
+	// fallback jika generated_at kosong
 	if out.Meta.Generated == "" {
 		out.Meta.Generated = time.Now().UTC().Format(time.RFC3339)
 	}
@@ -222,11 +196,10 @@ func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model stri
 		return nil, "", err
 	}
 	if resp.StatusCode() == 402 || resp.StatusCode() == 429 || resp.StatusCode() == 403 {
-		log.Println("⚠️  OpenRouter 402: Insufficient credits, mencoba fallback ke model gratis...")
-		// Fallback model gratis
+		log.Println("⚠️ OpenRouter 402/429/403, fallback ke model gratis...")
 		fallbackModel := "mistralai/mistral-7b-instruct:free"
-
 		body["model"] = fallbackModel
+
 		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
 		if err2 != nil {
 			return nil, "", fmt.Errorf("fallback gagal: %v", err2)
@@ -234,8 +207,6 @@ func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model stri
 		if resp2.StatusCode() != 200 {
 			return nil, string(resp2.Body()), fmt.Errorf("fallback juga gagal: %s", resp2.String())
 		}
-
-		// kalau berhasil, ganti resp
 		resp = resp2
 	}
 
