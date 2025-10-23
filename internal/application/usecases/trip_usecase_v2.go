@@ -11,77 +11,61 @@ import (
 	"github.com/google/uuid"
 )
 
-type TripUsecaseV2 struct {
+type TripUsecaseItineraryV2 struct {
 	repo repositories.TripRepositoryV2
 }
 
-func NewTripUsecaseV2(repo repositories.TripRepositoryV2) *TripUsecaseV2 {
-	return &TripUsecaseV2{repo: repo}
+func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2) *TripUsecaseItineraryV2 {
+	return &TripUsecaseItineraryV2{repo: repo}
 }
 
-func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlanV2, error) {
-	// siapkan prompt
+func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2) (*dto.ItineraryV2, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
-	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251022-01.txt")
 
-	// 🔹 Format waktu (sesuai layout Go: 2006-01-02)
+	// hitung lama perjalanan (hari)
 	layout := "2006-01-02"
-
-	// 🔹 Convert string ke time.Time
 	start, err := time.Parse(layout, req.StartDate)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("format tanggal start salah: %v", err)
 	}
 	end, err := time.Parse(layout, req.EndDate)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("format tanggal end salah: %v", err)
 	}
+	days := end.Sub(start).Hours() / 24
 
-	// 🔹 Hitung selisih
-	diff := end.Sub(start)
-
-	// 🔹 Konversi ke hari (float64)
-	days := diff.Hours() / 24
+	// 🧠 baca prompt template itinerary-only
+	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251023.txt")
 
 	prompt := fmt.Sprintf(
 		promptTemplate,
-		req.Destination, req.Departure, req.Who, days, req.StartDate, req.EndDate, req.Budget, now,
+		req.Destination,
+		req.Departure,
+		req.Who,
+		days,
+		req.StartDate,
+		req.EndDate,
+		req.Budget,
+		now,
 	)
 
-	// model bisa diambil dari env atau default
+	// ambil model dari env (default kalau kosong)
 	model := os.Getenv("OPENROUTER_MODEL")
 	if model == "" {
 		model = "gpt-4o-mini"
 	}
 
+	// panggil AI repository
 	planEntity, _, err := u.repo.GenerateTripPlan(prompt, model)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("gagal generate itinerary: %v", err)
 	}
 
-	// Geocoding tambahan (fallback untuk item yg belum ada lat/lon)
+	// isi koordinat untuk item yang belum punya lat/lon
 	utils.AddCoordinatesToPlanV2(&planEntity.Itinerary)
 
-	// Map ke DTO (response)
-	out := &dto.TripPlanV2{}
-	out.Meta.Disclaimer = planEntity.Meta.Disclaimer
-	out.Meta.Generated = planEntity.Meta.Generated
-
-	for _, f := range planEntity.Flights {
-		out.Flights = append(out.Flights, dto.FlightV2{
-			RouteType:       f.RouteType,
-			Carrier:         f.Carrier,
-			FlightNo:        f.FlightNo,
-			Origin:          f.Origin,
-			Destination:     f.Destination,
-			DepartTimeLocal: f.DepartTimeLocal,
-			ArriveTimeLocal: f.ArriveTimeLocal,
-			DurationMinutes: f.DurationMinutes,
-			// FareUSD:         f.FareUSD,
-			Notes: f.Notes,
-		})
-	}
-
+	// map hasil ke DTO output
+	out := &dto.ItineraryV2{}
 	out.Itinerary.TripName = req.TripName
 	out.Itinerary.Who = req.Who
 	out.Itinerary.Budget = req.Budget
@@ -89,18 +73,16 @@ func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlan
 	out.Itinerary.Destination = planEntity.Itinerary.Destination
 	out.Itinerary.StartDate = planEntity.Itinerary.StartDate
 	out.Itinerary.EndDate = planEntity.Itinerary.EndDate
-	// out.Itinerary.DailyBudgetEstimate = planEntity.Itinerary.DailyBudgetEstimate
-	// out.Itinerary.TotalBudgetEstimate = planEntity.Itinerary.TotalBudgetEstimate
 
 	for i, d := range planEntity.Itinerary.Days {
-		day := dto.ItinDayV2{
+		day := dto.ItineraryDayV2{
 			UUID:    uuid.New().String(),
 			Day:     fmt.Sprintf("Day %d", i+1),
 			Date:    d.Date,
 			Summary: d.Summary,
 		}
 		for _, it := range d.Items {
-			day.Items = append(day.Items, dto.ItinItemV2{
+			day.Items = append(day.Items, dto.ItineraryItemV2{
 				UUID:          uuid.New().String(),
 				Name:          it.Name,
 				Time:          it.Time,
@@ -118,7 +100,6 @@ func (u *TripUsecaseV2) GenerateTripPlanV2(req dto.TripRequestV2) (*dto.TripPlan
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)
 	}
-	// out.Itinerary.Tips = planEntity.Itinerary.Tips
 
 	return out, nil
 }

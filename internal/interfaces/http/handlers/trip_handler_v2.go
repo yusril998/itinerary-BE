@@ -11,7 +11,7 @@ import (
 )
 
 func GenerateTripHandlerV2(c *fiber.Ctx) error {
-	var req dto.TripRequestV2
+	var req dto.ItineraryDetailV2
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -19,9 +19,9 @@ func GenerateTripHandlerV2(c *fiber.Ctx) error {
 	// start := time.Now()
 
 	repo := infraRepo.NewTripRepositoryImplV2(getOpenRouterAPIKey())
-	uc := usecases.NewTripUsecaseV2(repo)
+	uc := usecases.NewTripUsecaseItineraryV2(repo)
 
-	plan, err := uc.GenerateTripPlanV2(req)
+	plan, err := uc.GenerateItineraryOnly(req)
 	// duration := time.Since(start)
 
 	if err != nil {

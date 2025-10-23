@@ -1,0 +1,59 @@
+prompt := fmt.Sprintf(`
+Kamu adalah itinerary planner profesional.
+
+Buatkan rencana perjalanan (itinerary) lengkap ke %s dari %s (%d orang), 
+selama %.0f hari mulai tanggal %s sampai dengan tanggal %s.
+Gaya perjalanan normal dengan total budget keseluruhan: %s IDR.
+
+Sertakan hasil dalam format JSON valid berikut (tanpa markdown, tanpa \`):
+
+{
+  "itinerary": {
+    "trip_name": string,
+    "who": number,
+    "budget": string,
+    "departure": string,
+    "destination": string,
+    "start_date": string,
+    "end_date": string,
+    "days": [
+      {
+        "uuid": string,
+        "day": string,
+        "date": string,
+        "summary": string,
+        "items": [
+          {
+            "uuid": string,
+            "name": string,
+            "time": string,
+            "title": string,
+            "category": string,
+            "address": string,
+            "address_detail": string,
+            "cost_estimate": number,
+            "distance_km": number,
+            "notes": string,
+            "google_maps_url": string,
+            "lat": number,
+            "lon": number
+          }
+        ]
+      }
+    ]
+  }
+}
+
+Panduan tambahan:
+- Setiap hari wajib punya minimal 3 aktivitas berbeda (misalnya wisata, kuliner, hotel, dan akomodasi) sampai dengan pulang.
+- list aktivitas hariannya dimulai dari pagi pukul 08:00 sampai dengan malam pukul 23:00.
+- "google_maps_url" harus link valid (https://www.google.com/maps?q=Nama+Tempat+Address).
+- "distance_km" = jarak dari lokasi sebelumnya (aktivitas pertama per hari = 0).
+- "time" gunakan format 24 jam "HH:MM-HH:MM".
+- "category" salah satu dari {makanan, tempat wisata, akomodasi, transportasi, lain-lain}.
+- Sertakan "address_detail" dan estimasi "lat", "lon" realistis.
+- Setiap nilai string hanya boleh satu baris. Gunakan \\n jika ingin menambahkan baris baru dalam teks.
+- Jangan gunakan tanda kutip ganda di dalam nilai string.
+
+Balas hanya dalam format JSON valid sesuai struktur di atas.
+`, req.DestinationCity, req.Origin, req.Adults, days, req.StartDate, req.EndDate, req.Budget)
