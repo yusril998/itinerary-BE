@@ -19,7 +19,7 @@ func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2) *Recommendat
 	return &RecommendationUsecaseV2{repo: repo}
 }
 
-func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.RecommendationRequestV2) ([]dto.RecommendationResponseV2, error) {
+func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.RecommendationRequestV2) ([]dto.RecommendationResponseV3, error) {
 	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/recommendation_prompt.txt")
 	now := time.Now().UTC().Format(time.RFC3339)
 	prompt := fmt.Sprintf(promptTemplate, req.Title, now)
@@ -34,13 +34,21 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.Recommendati
 		return nil, err
 	}
 
-	var out []dto.RecommendationResponseV2
+	var out []dto.RecommendationResponseV3
 	for _, r := range results {
-		out = append(out, dto.RecommendationResponseV2{
-			UUID:    uuid.New().String(),
-			Name:    fmt.Sprintf("%v", r["name"]),
-			Address: fmt.Sprintf("%v", r["address"]),
-			Cost:    fmt.Sprintf("%v", r["cost"]),
+		out = append(out, dto.RecommendationResponseV3{
+			UUID:          uuid.New().String(),
+			Name:          fmt.Sprintf("%v", r["name"]),
+			Time:          fmt.Sprintf("%v", r["time"]),
+			Title:         fmt.Sprintf("%v", r["title"]),
+			Category:      fmt.Sprintf("%v", r["category"]),
+			Address:       fmt.Sprintf("%v", r["address"]),
+			AddressDetail: fmt.Sprintf("%v", r["address_detail"]),
+			CostEstimate:  fmt.Sprintf("%v", r["cost"]),
+			DistanceKM:    "",
+			Notes:         fmt.Sprintf("%v", r["notes"]),
+			Lat:           "",
+			Lon:           "",
 		})
 	}
 
