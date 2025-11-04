@@ -9,6 +9,7 @@ import (
 
 func RegisterTripRoutesV2(app *fiber.App, cfg *config.Config) {
 	v2 := app.Group("/v2", middleware.JWTMiddleware(cfg))
+	v2.Post("/starting-point", handlers.StartingPoint)
 	v2.Post("/generate-trip", handlers.GenerateTripHandlerV2)
 	v2.Post("/recommendation", handlers.GenerateRecommendationHandlerV2)
 }
