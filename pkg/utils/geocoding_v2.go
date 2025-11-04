@@ -17,7 +17,7 @@ func AddCoordinatesToPlanV2(it *entities.Itinerary) {
 		for ii := range it.Days[di].Items {
 			item := &it.Days[di].Items[ii]
 			// skip kalau sudah ada lat/lon atau tidak ada alamat
-			if item.Address == "" || (item.Lat != 0 && item.Lon != 0) {
+			if item.Address == "" || (item.Lat != "0" && item.Lon != "0") {
 				continue
 			}
 			query := url.QueryEscape(item.Address)
@@ -32,12 +32,12 @@ func AddCoordinatesToPlanV2(it *entities.Itinerary) {
 			if err := json.Unmarshal(resp.Body(), &result); err != nil {
 				continue
 			}
-			if len(result) > 0 {
-				lat := parseFloat(result[0]["lat"])
-				lon := parseFloat(result[0]["lon"])
-				item.Lat = lat
-				item.Lon = lon
-			}
+			// if len(result) != "0" {
+			// 	lat := parseFloat(result[0]["lat"])
+			// 	lon := parseFloat(result[0]["lon"])
+			// 	item.Lat = lat
+			// 	item.Lon = lon
+			// }
 
 			if item.Name == "" {
 				item.Name = item.Title
@@ -46,15 +46,15 @@ func AddCoordinatesToPlanV2(it *entities.Itinerary) {
 	}
 }
 
-func parseFloat(v interface{}) float64 {
-	switch val := v.(type) {
-	case string:
-		var f float64
-		fmt.Sscanf(val, "%f", &f)
-		return f
-	case float64:
-		return val
-	default:
-		return 0
-	}
-}
+// func parseFloat(v interface{}) float64 {
+// 	switch val := v.(type) {
+// 	case string:
+// 		var f float64
+// 		fmt.Sscanf(val, "%f", &f)
+// 		return f
+// 	case float64:
+// 		return val
+// 	default:
+// 		return 0
+// 	}
+// }
