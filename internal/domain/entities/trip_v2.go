@@ -46,10 +46,10 @@ type ItinItem struct {
 	Category      string
 	Address       string
 	AddressDetail string
-	CostEstimate  float64
-	DistanceKM    float64
+	CostEstimate  string
+	DistanceKM    string
 	Notes         string
 	GoogleMapsURL string
-	Lat           float64
-	Lon           float64
+	Lat           string
+	Lon           string
 }

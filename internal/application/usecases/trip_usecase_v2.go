@@ -3,7 +3,6 @@ package usecases
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
@@ -20,33 +19,22 @@ func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2) *TripUsecaseI
 }
 
 func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2) (*dto.ItineraryV2, error) {
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	// hitung lama perjalanan (hari)
-	layout := "2006-01-02"
-	start, err := time.Parse(layout, req.StartDate)
-	if err != nil {
-		return nil, fmt.Errorf("format tanggal start salah: %v", err)
-	}
-	end, err := time.Parse(layout, req.EndDate)
-	if err != nil {
-		return nil, fmt.Errorf("format tanggal end salah: %v", err)
-	}
-	days := end.Sub(start).Hours() / 24
-
 	// 🧠 baca prompt template itinerary-only
-	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251023.txt")
+	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251103.txt")
 
 	prompt := fmt.Sprintf(
 		promptTemplate,
-		req.Destination,
-		req.Departure,
+		req.TripName,
 		req.Who,
-		days,
+		req.Budget,
+		req.Departure,
+		req.Destination,
 		req.StartDate,
 		req.EndDate,
-		req.Budget,
-		now,
+		req.StratingPoint,
+		req.EatInADay,
+		req.DestinationInADay,
+		req.TravelVibe,
 	)
 
 	// ambil model dari env (default kalau kosong)
@@ -73,6 +61,10 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	out.Itinerary.Destination = planEntity.Itinerary.Destination
 	out.Itinerary.StartDate = planEntity.Itinerary.StartDate
 	out.Itinerary.EndDate = planEntity.Itinerary.EndDate
+	out.Itinerary.StratingPoint = req.StratingPoint
+	out.Itinerary.EatInADay = req.EatInADay
+	out.Itinerary.DestinationInADay = req.DestinationInADay
+	out.Itinerary.TravelVibe = req.TravelVibe
 
 	for i, d := range planEntity.Itinerary.Days {
 		day := dto.ItineraryDayV2{
