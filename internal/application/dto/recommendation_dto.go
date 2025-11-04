@@ -10,3 +10,18 @@ type RecommendationResponseV2 struct {
 	Address string `json:"address"`
 	Cost    string `json:"cost"`
 }
+
+type RecommendationResponseV3 struct {
+	UUID          string `json:"uuid"`
+	Name          string `json:"name"`
+	Time          string `json:"time"`
+	Title         string `json:"title"`
+	Category      string `json:"category"`
+	Address       string `json:"address"`
+	AddressDetail string `json:"address_detail"`
+	CostEstimate  string `json:"cost_estimate"`
+	DistanceKM    string `json:"distance_km"`
+	Notes         string `json:"notes"`
+	Lat           string `json:"lat"`
+	Lon           string `json:"lon"`
+}

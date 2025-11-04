@@ -8,7 +8,12 @@ Kembalikan hasil HANYA dalam format JSON array seperti ini:
   {
     "uuid": string,
     "name": string,
+    "time" : string,
+    "title" : string,
+    "category" : string
     "address": string,
-    "cost": string
+    "address_detail": string,
+    "cost": string,
+    "notes": string
   }
 ]
