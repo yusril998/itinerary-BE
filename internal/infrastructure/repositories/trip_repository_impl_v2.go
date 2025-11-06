@@ -81,15 +81,18 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 	if choices, ok := parsed["choices"].([]interface{}); ok && len(choices) > 0 {
 		first := choices[0].(map[string]interface{})
 		if msg, ok := first["message"].(map[string]interface{}); ok {
-			content = fmt.Sprintf("%v", msg["content"])
+			if val, ok := msg["content"].(string); ok {
+				content = val
+			}
 		}
 	}
 
+	// clean := content
 	// 🧹 Panggil sanitizer baru
 	clean := sanitizeAIJSON(content)
-	if !strings.HasSuffix(clean, "}") {
-		clean = sanitizeAIJSON(clean)
-	}
+	// if !strings.HasSuffix(clean, "}") {
+	// 	clean = sanitizeAIJSON(clean)
+	// }
 	log.Println("🧩 FINAL SANITIZED JSON:", clean)
 
 	// 🚨 struct JSON target
@@ -378,72 +381,54 @@ func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model stri
 // sanitizeAIJSON membersihkan dan memperbaiki JSON hasil AI agar valid
 func sanitizeAIJSON(raw string) string {
 	clean := strings.TrimSpace(raw)
-	clean = strings.TrimPrefix(clean, "```json")
-	clean = strings.TrimPrefix(clean, "```JSON")
-	clean = strings.TrimPrefix(clean, "```")
+
+	// --- Bersihkan markup JSON dari LLM ---
+	for _, prefix := range []string{"```json", "```JSON", "```"} {
+		clean = strings.TrimPrefix(clean, prefix)
+	}
 	clean = strings.TrimSuffix(clean, "```")
 	clean = strings.TrimSpace(clean)
 
-	// ambil JSON {...} utama
+	// --- Ambil blok JSON utama (dari { ... }) ---
 	start := strings.Index(clean, "{")
 	end := strings.LastIndex(clean, "}")
 	if start >= 0 && end > start {
 		clean = clean[start : end+1]
 	}
 
-	// --- sanitizer inti ---
-	reTrailingComma := regexp.MustCompile(`,(\s*[\]}])`)
-	reDoubleQuotes := regexp.MustCompile(`""+`)
-	reUnquotedValue := regexp.MustCompile(`:\s*([A-Za-z0-9 ,&\-\.\(\)/]+)([,\]}])`)
-	reMissingColonQuote := regexp.MustCompile(`:\s*([A-Za-z])`)
-	reBrokenString := regexp.MustCompile(`":\s*",`)
-	reBrokenField := regexp.MustCompile(`":\s*",\s*"`)
+	// --- Normalisasi karakter umum ---
+	replacer := strings.NewReplacer(
+		"\\n", " ", "\n", " ", "\r", " ",
+		"“", "\"", "”", "\"", "：", ":", "，", ",",
+	)
+	clean = replacer.Replace(clean)
 
-	clean = reTrailingComma.ReplaceAllString(clean, "$1")
-	clean = reDoubleQuotes.ReplaceAllString(clean, `"`)
-	clean = strings.ReplaceAll(clean, "\\n", " ")
-	clean = strings.ReplaceAll(clean, "\n", " ")
-	clean = strings.ReplaceAll(clean, "\r", " ")
-	clean = strings.ReplaceAll(clean, "(", "")
-	clean = strings.ReplaceAll(clean, ")", "")
-	clean = reBrokenString.ReplaceAllString(clean, `": "",`)
-	clean = reBrokenField.ReplaceAllString(clean, `": "", "`)
-	clean = strings.ReplaceAll(clean, `":,`, `": "" ,`)
-	clean = strings.ReplaceAll(clean, `": ,`, `": "" ,`)
-	clean = strings.ReplaceAll(clean, `",]`, `"]`)
-	clean = strings.ReplaceAll(clean, `",}`, `"}`)
-
-	// perbaiki key lat/lon tanpa kutip
-	clean = strings.ReplaceAll(clean, `",lat"`, `","lat"`)
-	clean = strings.ReplaceAll(clean, `",lon"`, `","lon"`)
-	clean = strings.ReplaceAll(clean, `,lat"`, `,"lat"`)
-	clean = strings.ReplaceAll(clean, `,lon"`, `,"lon"`)
-
-	// pastikan value terkutip
-	clean = reMissingColonQuote.ReplaceAllString(clean, `: "$1`)
+	// --- Quote otomatis untuk value tanpa tanda kutip ---
+	reUnquotedValue := regexp.MustCompile(`:\s*([A-Za-z0-9&\/\-\+\.,' ]+)([,\]}])`)
 	clean = reUnquotedValue.ReplaceAllString(clean, `: "$1"$2`)
 
-	// hapus karakter kontrol
-	clean = strings.Map(func(r rune) rune {
-		if r < 32 && r != 9 {
-			return -1
-		}
-		return r
-	}, clean)
+	// --- FIX: ubah '": ]' jadi '": []' ---
+	reDanglingBracket := regexp.MustCompile(`:\s*\]`)
+	clean = reDanglingBracket.ReplaceAllString(clean, `: []`)
 
-	// ✅ auto-tutup jika bracket tidak seimbang
-	if !strings.HasSuffix(clean, "}") {
-		openCurly := strings.Count(clean, "{")
-		closeCurly := strings.Count(clean, "}")
-		openSquare := strings.Count(clean, "[")
-		closeSquare := strings.Count(clean, "]")
+	// --- FIX: hapus '"]' yang menempel ke string (contoh: "notes": "Bagus"] ) ---
+	reBracketAfterString := regexp.MustCompile(`"([^\"]+)"\s*\]`)
+	clean = reBracketAfterString.ReplaceAllString(clean, `"$1"`)
 
-		for i := 0; i < (openSquare - closeSquare); i++ {
-			clean += "]"
-		}
-		for i := 0; i < (openCurly - closeCurly); i++ {
-			clean += "}"
-		}
+	// --- FIX: hilangkan bracket dobel akibat auto-close sebelumnya ---
+	clean = strings.ReplaceAll(clean, "]]", "]")
+
+	// --- Auto-tutup bracket mismatch ---
+	openCurly := strings.Count(clean, "{")
+	closeCurly := strings.Count(clean, "}")
+	openSquare := strings.Count(clean, "[")
+	closeSquare := strings.Count(clean, "]")
+
+	for i := 0; i < (openSquare - closeSquare); i++ {
+		clean += "]"
+	}
+	for i := 0; i < (openCurly - closeCurly); i++ {
+		clean += "}"
 	}
 
 	return strings.TrimSpace(clean)
