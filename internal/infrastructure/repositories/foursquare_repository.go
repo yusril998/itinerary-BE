@@ -21,7 +21,7 @@ func NewFoursquareRepository() FoursquareRepository {
 func (r *FoursquareRepositoryImpl) SearchFoodDrink(city string, limit, radius int) ([]map[string]interface{}, error) {
 	clientID := "2AABC52SNKBZVWQVILXQEM0GNGEEHBRMQXBP5HAWBY3AAGE3"
 	clientSecret := "WBMECOGQSRGTRWXWUY5HPBYFXF0ITKWEQIAM0WTPLTWOLNHW"
-	version := "20251103"
+	version := "20231103"
 
 	// 1️⃣ Geocoding (Nominatim)
 	geoURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?q=%s&format=json&limit=1", url.QueryEscape(city))
@@ -41,7 +41,8 @@ func (r *FoursquareRepositoryImpl) SearchFoodDrink(city string, limit, radius in
 	lon := geoData[0]["lon"]
 
 	// 2️⃣ Query ke Foursquare API
-	apiURL := fmt.Sprintf("https://api.foursquare.com/v2/venues/search?client_id=%s&client_secret=%s&v=%s&ll=%v,%v&intent=browse&radius=%d&query=food%%20drink&limit=%d",
+	apiURL := fmt.Sprintf(
+		"https://api.foursquare.com/v2/venues/search?client_id=%s&client_secret=%s&v=%s&ll=%v,%v&intent=browse&radius=%d&query=hotel&limit=%d",
 		clientID, clientSecret, version, lat, lon, radius, limit,
 	)
 

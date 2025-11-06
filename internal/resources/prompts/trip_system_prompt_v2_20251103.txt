@@ -78,10 +78,11 @@ STRUKTUR WAJIB:
 
 🚨 VALIDATION STRICT:
 - Tidak boleh ada koma gantung di array atau objek (hindari ,] atau ,}).
-- Tidak boleh ada newline literal (\n) di mana pun.
+- Tidak boleh ada newline literal (\n) dan (\\n) di mana pun.
 - Tidak boleh ada dua tanda kutip ganda berturut-turut ("").
 - Tidak boleh ada tanda kurung () di luar string JSON.
 - Output HARUS SATU BARIS, valid JSON, bisa langsung di-parse.
+- Semua output HARUS DALAM BENTUK STRING.
 
 INPUT PENGGUNA:
 {
