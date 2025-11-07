@@ -63,7 +63,7 @@ STRUKTUR WAJIB:
 1. Buat itinerary untuk setiap hari dari start_date hingga end_date (inklusif).
 2. `who` = jumlah orang, `budget` = total biaya perjalanan.
 3. `departure` = kota asal, `destination` = kota tujuan.
-4. `strating_point` = hotel tempat menginap (titik awal jarak harian).
+4. `strating_point` = hotel tempat menginap "(titik awal jarak harian)".
 5. `eat_in_a_day` = jumlah makan per hari (misal 3 = breakfast, lunch, dinner).
 6. `destination_in_a_day` = jumlah destinasi wisata utama per hari.
 7. Setiap hari wajib punya kombinasi:
