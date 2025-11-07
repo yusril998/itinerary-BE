@@ -48,7 +48,7 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 	// fallback kalau rate-limit
 	if resp.StatusCode() == 402 || resp.StatusCode() == 429 || resp.StatusCode() == 403 {
 		log.Printf("⚠️ OpenRouter HTTP %d, mencoba fallback ke model gratis...", resp.StatusCode())
-		fallbackModel := "mistralai/mistral-7b-instruct:free"
+		fallbackModel := "openai/gpt-5-mini"
 		body["model"] = fallbackModel
 
 		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
@@ -90,9 +90,9 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 	// clean := content
 	// 🧹 Panggil sanitizer baru
 	clean := sanitizeAIJSON(content)
-	// if !strings.HasSuffix(clean, "}") {
-	// 	clean = sanitizeAIJSON(clean)
-	// }
+	if !strings.HasSuffix(clean, "}") {
+		clean = sanitizeAIJSON(clean)
+	}
 	log.Println("🧩 FINAL SANITIZED JSON:", clean)
 
 	// 🚨 struct JSON target

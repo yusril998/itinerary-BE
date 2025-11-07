@@ -50,7 +50,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	}
 
 	// isi koordinat untuk item yang belum punya lat/lon
-	utils.AddCoordinatesToPlanV2(&planEntity.Itinerary)
+	// utils.AddCoordinatesToPlanV2(&planEntity.Itinerary)
 
 	// map hasil ke DTO output
 	out := &dto.ItineraryV2{}
