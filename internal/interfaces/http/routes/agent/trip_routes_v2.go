@@ -12,4 +12,5 @@ func RegisterTripRoutesV2(app *fiber.App, cfg *config.Config) {
 	v2.Post("/starting-point", handlers.StartingPoint)
 	v2.Post("/generate-trip", handlers.GenerateTripHandlerV2)
 	v2.Post("/recommendation", handlers.GenerateRecommendationHandlerV2)
+	v2.Post("/detail-itinerary", handlers.GenerateDetailHandler)
 }
