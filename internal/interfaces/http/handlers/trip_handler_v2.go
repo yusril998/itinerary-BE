@@ -82,3 +82,31 @@ func GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
 
 	return c.JSON(results)
 }
+
+func GenerateDetailHandler(c *fiber.Ctx) error {
+	var req dto.DetailRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	// Validasi simple (optional tapi enak buat jaga-jaga)
+	if req.Name == "" || req.Location == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "field 'name' dan 'location' wajib diisi",
+		})
+	}
+
+	repo := infraRepo.NewTripRepositoryImplV2(os.Getenv("OPENROUTER_API_KEY"))
+	usecase := usecases.NewDetailUsecase(repo)
+
+	result, err := usecase.GenerateDetail(req)
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.JSON(result)
+}

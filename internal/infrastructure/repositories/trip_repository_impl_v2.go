@@ -378,6 +378,85 @@ func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model stri
 	return results, clean, nil
 }
 
+func (r *TripRepositoryImplV2) GenerateDetailFromPrompt(prompt string, model string) ([]map[string]interface{}, string, error) {
+	body := map[string]interface{}{
+		"model": model,
+		"messages": []map[string]string{
+			{"role": "system", "content": "Balas hanya dengan JSON valid."},
+			{"role": "user", "content": prompt},
+		},
+	}
+
+	resp, err := r.client.R().
+		SetBody(body).
+		Post("/chat/completions")
+	if err != nil {
+		return nil, "", err
+	}
+
+	// Fallback kalau kena 402/429/403
+	if resp.StatusCode() == 402 || resp.StatusCode() == 429 || resp.StatusCode() == 403 {
+		log.Println("⚠️ OpenRouter 402/429/403, fallback ke model gratis...")
+		fallbackModel := "mistralai/mistral-7b-instruct:free"
+		body["model"] = fallbackModel
+
+		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
+		if err2 != nil {
+			return nil, "", fmt.Errorf("fallback gagal: %v", err2)
+		}
+		if resp2.StatusCode() != 200 {
+			return nil, string(resp2.Body()), fmt.Errorf("fallback juga gagal: %s", resp2.String())
+		}
+		resp = resp2
+	}
+
+	if resp.StatusCode() != 200 {
+		return nil, string(resp.Body()), fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
+	}
+
+	// Parse response OpenRouter → ambil content
+	var parsed map[string]interface{}
+	if err := json.Unmarshal(resp.Body(), &parsed); err != nil {
+		return nil, string(resp.Body()), fmt.Errorf("gagal parse response OpenRouter: %v", err)
+	}
+
+	content := ""
+	if choices, ok := parsed["choices"].([]interface{}); ok && len(choices) > 0 {
+		if first, ok := choices[0].(map[string]interface{}); ok {
+			if msg, ok := first["message"].(map[string]interface{}); ok {
+				content = strings.TrimSpace(fmt.Sprintf("%v", msg["content"]))
+			}
+		}
+	}
+
+	if content == "" {
+		return nil, string(resp.Body()), fmt.Errorf("response AI kosong")
+	}
+
+	// Bersihkan kemungkinan ```json ... ``` dari model
+	clean := strings.TrimSpace(content)
+	clean = strings.TrimPrefix(clean, "```json")
+	clean = strings.TrimPrefix(clean, "```JSON")
+	clean = strings.TrimPrefix(clean, "```")
+	clean = strings.TrimSuffix(clean, "```")
+	clean = strings.TrimSpace(clean)
+
+	// --- di sini perbaikan utamanya ---
+	// 1) coba parse sebagai array
+	var results []map[string]interface{}
+	if err := json.Unmarshal([]byte(clean), &results); err != nil {
+		// 2) kalau gagal, coba parse sebagai object tunggal
+		var obj map[string]interface{}
+		if err2 := json.Unmarshal([]byte(clean), &obj); err2 != nil {
+			return nil, clean, fmt.Errorf("gagal decode JSON AI ke Detail (baik array maupun object): %v", err2)
+		}
+		// bungkus jadi slice supaya signature tetap []map[string]interface{}
+		results = []map[string]interface{}{obj}
+	}
+
+	return results, clean, nil
+}
+
 // sanitizeAIJSON membersihkan dan memperbaiki JSON hasil AI agar valid
 func sanitizeAIJSON(raw string) string {
 	clean := strings.TrimSpace(raw)
