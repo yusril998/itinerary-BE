@@ -1,7 +1,9 @@
 package dto
 
 type RecommendationRequestV2 struct {
-	Title string `json:"title" validate:"required"`
+	Title    string `json:"title" validate:"required"`
+	Category string `json:"category" validate:"required"`
+	Location string `json:"location" validate:"required"`
 }
 
 type RecommendationResponseV2 struct {

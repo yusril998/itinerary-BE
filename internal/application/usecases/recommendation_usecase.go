@@ -22,7 +22,7 @@ func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2) *Recommendat
 func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.RecommendationRequestV2) ([]dto.RecommendationResponseV3, error) {
 	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/recommendation_prompt.txt")
 	now := time.Now().UTC().Format(time.RFC3339)
-	prompt := fmt.Sprintf(promptTemplate, req.Title, now)
+	prompt := fmt.Sprintf(promptTemplate, req.Title, req.Category, req.Location, now)
 
 	model := os.Getenv("OPENROUTER_MODEL")
 	if model == "" {
@@ -41,7 +41,7 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.Recommendati
 			Name:          fmt.Sprintf("%v", r["name"]),
 			Time:          fmt.Sprintf("%v", r["time"]),
 			Title:         fmt.Sprintf("%v", r["title"]),
-			Category:      fmt.Sprintf("%v", r["category"]),
+			Category:      req.Category,
 			Address:       fmt.Sprintf("%v", r["address"]),
 			AddressDetail: fmt.Sprintf("%v", r["address_detail"]),
 			CostEstimate:  fmt.Sprintf("%v", r["cost"]),
