@@ -61,20 +61,22 @@ STRUKTUR WAJIB:
 
 📜 ATURAN KONTEN:
 1. Buat itinerary untuk setiap hari dari start_date hingga end_date (inklusif).
-2. `who` = jumlah orang, `budget` = total biaya perjalanan.
-3. `departure` = kota asal, `destination` = kota tujuan.
-4. `strating_point` = hotel tempat menginap "(titik awal jarak harian)".
-5. `eat_in_a_day` = jumlah makan per hari (misal 3 = breakfast, lunch, dinner).
-6. `destination_in_a_day` = jumlah destinasi wisata utama per hari.
-7. Setiap hari wajib punya kombinasi:
+2. Setip destinasi lokasi dibagi menjadi 4 `category` yaitu Hotel, Transport, Food & Drink, Attraction
+3. Tampilkan destinasi yang umum dan terkenal dilokasi tersebut
+3. `who` = jumlah orang, `budget` = total biaya perjalanan.
+4. `departure` = kota asal, `destination` = kota tujuan.
+5. `strating_point` = hotel tempat menginap "(titik awal jarak harian)".
+6. `eat_in_a_day` = jumlah makan per hari (misal 3 = breakfast, lunch, dinner).
+7. `destination_in_a_day` = jumlah destinasi wisata utama per hari.
+8. Setiap hari wajib punya kombinasi:
    - Aktivitas makan (kategori "Food & Drink") sesuai `eat_in_a_day`.
    - Aktivitas wisata (kategori "Attraction" atau "Cultural") sesuai `destination_in_a_day`.
    - Satu waktu istirahat malam di hotel (`strating_point`).
-8. Urutkan kegiatan dari pagi sampai malam.
-9. Gunakan `google_maps_url` format valid:
+9. Urutkan kegiatan dari pagi sampai malam.
+10. Gunakan `google_maps_url` format valid:
    "https://www.google.com/maps?q=<Nama+Tempat+Address>"
-10. Pastikan semua koordinat dan alamat realistis sesuai lokasi `destination`.
-11. Semua deskripsi (`summary`, `notes`) hanya satu baris, tanpa newline literal.
+11. Pastikan semua koordinat dan alamat realistis sesuai lokasi `destination`.
+12. Semua deskripsi (`summary`, `notes`) hanya satu baris, tanpa newline literal.
 
 🚨 VALIDATION STRICT:
 - Tidak boleh ada koma gantung di array atau objek (hindari ,] atau ,}).
