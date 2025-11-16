@@ -512,3 +512,53 @@ func sanitizeAIJSON(raw string) string {
 
 	return strings.TrimSpace(clean)
 }
+
+func (r *TripRepositoryImplV2) CheckBudget(prompt string, model string) (bool, error) {
+
+	body := map[string]interface{}{
+		"model": model,
+		"messages": []map[string]string{
+			{"role": "system", "content": "Balas hanya dengan JSON valid. TIDAK boleh ada teks lain di luar JSON."},
+			{"role": "user", "content": prompt},
+		},
+	}
+
+	resp, err := r.client.R().SetBody(body).Post("/chat/completions")
+	if err != nil {
+		return false, fmt.Errorf("request gagal: %v", err)
+	}
+
+	if resp.StatusCode() != 200 {
+		return false, fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
+	}
+
+	// parse JSON API response
+	var parsed map[string]interface{}
+	if err := json.Unmarshal(resp.Body(), &parsed); err != nil {
+		return false, fmt.Errorf("gagal parse response: %v", err)
+	}
+
+	// ambil "content" dari AI
+	content := ""
+	if choices, ok := parsed["choices"].([]interface{}); ok && len(choices) > 0 {
+		msg := choices[0].(map[string]interface{})["message"].(map[string]interface{})
+		if c, ok := msg["content"].(string); ok {
+			content = c
+		}
+	}
+
+	log.Println("📌 RAW Budget Checker Response:", content)
+
+	// parse content JSON dari AI
+	var aiResp struct {
+		Code     int    `json:"code"`
+		Messages string `json:"messages"`
+	}
+
+	if err := json.Unmarshal([]byte(content), &aiResp); err != nil {
+		return false, fmt.Errorf("gagal parse JSON dari AI: %v | raw: %s", err, content)
+	}
+
+	// kembalikan true kalau 200, false kalau 400
+	return aiResp.Code == 200, nil
+}

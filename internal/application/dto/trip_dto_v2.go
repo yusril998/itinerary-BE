@@ -46,3 +46,8 @@ type ItineraryItemV2 struct {
 type FoursquarePlaceRequest struct {
 	Departure string `json:"departure"`
 }
+
+type BudgetCheckResponse struct {
+	Code     string `json:"code"`
+	Messages string `json:"messages"`
+}
