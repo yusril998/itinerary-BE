@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -16,6 +17,11 @@ type TripUsecaseItineraryV2 struct {
 
 func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2) *TripUsecaseItineraryV2 {
 	return &TripUsecaseItineraryV2{repo: repo}
+}
+
+type BudgetCheckResponse struct {
+	Code     int    `json:"code"`
+	Messages string `json:"messages"`
 }
 
 func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2) (*dto.ItineraryV2, error) {
@@ -94,4 +100,44 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	}
 
 	return out, nil
+}
+
+func (u *TripUsecaseItineraryV2) BudgetChecker(req dto.ItineraryDetailV2) (*dto.BudgetCheckResponse, error) {
+	// 🧠 baca prompt template itinerary-only
+	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/budget_checker.txt")
+
+	prompt := fmt.Sprintf(
+		promptTemplate,
+		req.TripName,
+		req.Who,
+		req.Budget,
+		req.Departure,
+		req.Destination,
+		req.StartDate,
+		req.EndDate,
+		req.StratingPoint,
+		req.EatInADay,
+		req.DestinationInADay,
+		req.TravelVibe,
+	)
+	// ambil model default
+	model := os.Getenv("OPENROUTER_MODEL")
+	if model == "" {
+		model = "gpt-4o-mini"
+	}
+
+	// panggil AI repository
+	_, raw, err := u.repo.GenerateTripPlan(prompt, model)
+	if err != nil {
+		return nil, fmt.Errorf("gagal melakukan pengecekan budget: %v", err)
+	}
+
+	// raw di sini adalah hasil JSON string dari AI
+	// contoh raw: {"code":200,"messages":"berhasil"}
+	var resp dto.BudgetCheckResponse
+	if err := json.Unmarshal([]byte(raw), &resp); err != nil {
+		return nil, fmt.Errorf("gagal parse response AI: %v", err)
+	}
+
+	return &resp, nil
 }

@@ -21,6 +21,21 @@ func GenerateTripHandlerV2(c *fiber.Ctx) error {
 	repo := infraRepo.NewTripRepositoryImplV2(getOpenRouterAPIKey())
 	uc := usecases.NewTripUsecaseItineraryV2(repo)
 
+	budgetResp, err := uc.BudgetChecker(req)
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	// ❌ Jika code bukan 200 → langsung balikan respons AI
+	if budgetResp.Code != "200" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"code":     budgetResp.Code,
+			"messages": budgetResp.Messages,
+		})
+	}
+
 	plan, err := uc.GenerateItineraryOnly(req)
 	// duration := time.Since(start)
 
