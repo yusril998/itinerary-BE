@@ -15,7 +15,7 @@ func StartingPoint(c *fiber.Ctx) error {
 		})
 	}
 	// data, err := usecase.GetFoodDrink(city, limit, radius)
-	results, err := usecases.GetFoodDrink(req.Departure, 10, 5000)
+	results, err := usecases.GetFoodDrink(req.Departure, 10, 5000, req.Lat, req.Lon)
 	if err != nil {
 		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
 			"error": err.Error(),

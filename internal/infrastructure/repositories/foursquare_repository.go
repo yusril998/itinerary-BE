@@ -5,11 +5,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 )
 
 type FoursquareRepository interface {
-	SearchFoodDrink(city string, limit, radius int) ([]map[string]interface{}, error)
+	SearchFoodDrink(city string, limit, radius int, lat string, lon string) ([]map[string]interface{}, error)
 }
 
 type FoursquareRepositoryImpl struct{}
@@ -18,27 +17,27 @@ func NewFoursquareRepository() FoursquareRepository {
 	return &FoursquareRepositoryImpl{}
 }
 
-func (r *FoursquareRepositoryImpl) SearchFoodDrink(city string, limit, radius int) ([]map[string]interface{}, error) {
+func (r *FoursquareRepositoryImpl) SearchFoodDrink(city string, limit, radius int, lat string, lon string) ([]map[string]interface{}, error) {
 	clientID := "2AABC52SNKBZVWQVILXQEM0GNGEEHBRMQXBP5HAWBY3AAGE3"
 	clientSecret := "WBMECOGQSRGTRWXWUY5HPBYFXF0ITKWEQIAM0WTPLTWOLNHW"
 	version := "20231103"
 
 	// 1️⃣ Geocoding (Nominatim)
-	geoURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?q=%s&format=json&limit=1", url.QueryEscape(city))
-	geoResp, err := http.Get(geoURL)
-	if err != nil {
-		return nil, fmt.Errorf("gagal geocoding: %v", err)
-	}
-	defer geoResp.Body.Close()
+	// geoURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?q=%s&format=json&limit=1", url.QueryEscape(city))
+	// geoResp, err := http.Get(geoURL)
+	// if err != nil {
+	// 	return nil, fmt.Errorf("gagal geocoding: %v", err)
+	// }
+	// defer geoResp.Body.Close()
 
-	body, _ := io.ReadAll(geoResp.Body)
-	var geoData []map[string]interface{}
-	json.Unmarshal(body, &geoData)
-	if len(geoData) == 0 {
-		return nil, fmt.Errorf("kota tidak ditemukan")
-	}
-	lat := geoData[0]["lat"]
-	lon := geoData[0]["lon"]
+	// body, _ := io.ReadAll(geoResp.Body)
+	// var geoData []map[string]interface{}
+	// json.Unmarshal(body, &geoData)
+	// if len(geoData) == 0 {
+	// 	return nil, fmt.Errorf("kota tidak ditemukan")
+	// }
+	// lat := geoData[0]["lat"]
+	// lon := geoData[0]["lon"]
 
 	// 2️⃣ Query ke Foursquare API
 	apiURL := fmt.Sprintf(
