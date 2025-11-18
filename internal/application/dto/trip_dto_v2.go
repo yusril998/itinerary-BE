@@ -12,7 +12,7 @@ type ItineraryDetailV2 struct {
 	Destination       string           `json:"destination"`
 	StartDate         string           `json:"start_date"`
 	EndDate           string           `json:"end_date"`
-	StratingPoint     string           `json:"strating_point"`
+	StartingPoint     string           `json:"starting_point"`
 	EatInADay         string           `json:"eat_in_a_day"`
 	DestinationInADay string           `json:"destination_in_a_day"`
 	TravelVibe        string           `json:"travel_vibe"`

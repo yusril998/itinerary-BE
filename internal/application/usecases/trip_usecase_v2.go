@@ -37,7 +37,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 		req.Destination,
 		req.StartDate,
 		req.EndDate,
-		req.StratingPoint,
+		req.StartingPoint,
 		req.EatInADay,
 		req.DestinationInADay,
 		req.TravelVibe,
@@ -67,7 +67,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	out.Itinerary.Destination = planEntity.Itinerary.Destination
 	out.Itinerary.StartDate = planEntity.Itinerary.StartDate
 	out.Itinerary.EndDate = planEntity.Itinerary.EndDate
-	out.Itinerary.StratingPoint = req.StratingPoint
+	out.Itinerary.StartingPoint = req.StartingPoint
 	out.Itinerary.EatInADay = req.EatInADay
 	out.Itinerary.DestinationInADay = req.DestinationInADay
 	out.Itinerary.TravelVibe = req.TravelVibe
@@ -115,7 +115,7 @@ func (u *TripUsecaseItineraryV2) BudgetChecker(req dto.ItineraryDetailV2) (*dto.
 		req.Destination,
 		req.StartDate,
 		req.EndDate,
-		req.StratingPoint,
+		req.StartingPoint,
 		req.EatInADay,
 		req.DestinationInADay,
 		req.TravelVibe,
