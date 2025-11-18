@@ -64,7 +64,7 @@ Format selalu seperti:
 "destination": "%s",
 "start_date": "%s",
 "end_date": "%s",
-"strating_point": "%s",
+"starting_point": "%s",
 "eat_in_a_day": "%s",
 "destination_in_a_day": "%s",
 "travel_vibe": "%s"

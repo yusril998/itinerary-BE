@@ -65,14 +65,14 @@ STRUKTUR WAJIB:
 3. Tampilkan destinasi yang umum dan terkenal dilokasi tersebut
 4. `who` = jumlah orang, `budget` = total biaya perjalanan.
 5. `departure` = kota asal, `destination` = kota tujuan.
-6. `strating_point` = hotel tempat menginap.
+6. `starting_point` = hotel tempat menginap.
 7. Pastikan hotel tempat menginap sebagai titik mulai perjalanan setiap harinya.
 8. `eat_in_a_day` = jumlah makan per hari (misal 3 = breakfast, lunch, dinner).
 9. `destination_in_a_day` = jumlah destinasi wisata utama per hari.
 10. Setiap hari wajib punya kombinasi:
    - Aktivitas makan (kategori "Food & Drink") sesuai `eat_in_a_day`.
    - Aktivitas wisata (kategori "Attraction" atau "Cultural") sesuai `destination_in_a_day`.
-   - Satu waktu istirahat malam di hotel (`strating_point`).
+   - Satu waktu istirahat malam di hotel (`starting_point`).
 11. Urutkan kegiatan dari pagi sampai malam.
 12. Gunakan `google_maps_url` format valid:
    "https://www.google.com/maps?q=<Nama+Tempat+Address>"
@@ -97,7 +97,7 @@ INPUT PENGGUNA:
     "destination": "%s",
     "start_date": "%s",
     "end_date": "%s",
-    "strating_point": "%s",
+    "starting_point": "%s",
     "eat_in_a_day": "%s",
     "destination_in_a_day": "%s",
     "travel_vibe": "%s"
