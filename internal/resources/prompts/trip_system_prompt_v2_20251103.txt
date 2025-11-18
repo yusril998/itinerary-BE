@@ -78,6 +78,7 @@ STRUKTUR WAJIB:
    "https://www.google.com/maps?q=<Nama+Tempat+Address>"
 13. Pastikan semua koordinat dan alamat realistis sesuai lokasi `destination`.
 14. Semua deskripsi (`summary`, `notes`) hanya satu baris, tanpa newline literal.
+15. Hilangkan satuan mata uang pada `cost_estimate`.
 
 🚨 VALIDATION STRICT:
 - Tidak boleh ada koma gantung di array atau objek (hindari ,] atau ,}).
