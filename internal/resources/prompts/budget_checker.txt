@@ -43,6 +43,10 @@ Yogyakarta
 Labuan Bajo
 maka budget terlalu kecil dianggap tidak realistis.
 
+Aturan budget yaitu :
+Tidak boleh menulis angka terpotong seperti 5 untuk maksud 5000
+Semua angka harus ditulis sesuai nilai penuh misalnya 5000 (bukan 5), 20000 (bukan 20, dan seteresunya
+
 Jika travel vibe adalah:
 
 "luxury" → budget kecil otomatis tidak realistis.
