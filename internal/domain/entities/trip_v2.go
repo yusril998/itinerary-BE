@@ -40,16 +40,18 @@ type ItinDay struct {
 }
 
 type ItinItem struct {
-	Name          string
-	Time          string
-	Title         string
-	Category      string
-	Address       string
-	AddressDetail string
-	CostEstimate  string
-	DistanceKM    string
-	Notes         string
-	GoogleMapsURL string
-	Lat           string
-	Lon           string
+	Name                       string
+	Time                       string
+	Title                      string
+	Category                   string
+	Address                    string
+	AddressDetail              string
+	CostEstimate               string
+	DistanceKM                 string
+	TransportationCostEstimate string
+	Vehicle                    string
+	Notes                      string
+	GoogleMapsURL              string
+	Lat                        string
+	Lon                        string
 }

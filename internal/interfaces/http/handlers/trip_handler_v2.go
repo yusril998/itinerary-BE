@@ -33,6 +33,7 @@ func GenerateTripHandlerV2(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"code":     budgetResp.Code,
 			"messages": budgetResp.Messages,
+			"data":     budgetResp.Data,
 		})
 	}
 

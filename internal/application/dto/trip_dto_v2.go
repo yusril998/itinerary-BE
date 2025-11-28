@@ -8,6 +8,7 @@ type ItineraryDetailV2 struct {
 	TripName          string           `json:"trip_name"`
 	Who               string           `json:"who"`
 	Budget            string           `json:"budget"`
+	SuggestBudget     string           `json:"suggest_budget"`
 	Departure         string           `json:"departure"`
 	Destination       string           `json:"destination"`
 	StartDate         string           `json:"start_date"`
@@ -28,19 +29,21 @@ type ItineraryDayV2 struct {
 }
 
 type ItineraryItemV2 struct {
-	UUID          string `json:"uuid"`
-	Name          string `json:"name"`
-	Time          string `json:"time"`
-	Title         string `json:"title"`
-	Category      string `json:"category"`
-	Address       string `json:"address"`
-	AddressDetail string `json:"address_detail"`
-	CostEstimate  string `json:"cost_estimate"`
-	DistanceKM    string `json:"distance_km"`
-	Notes         string `json:"notes"`
-	GoogleMapsURL string `json:"google_maps_url"`
-	Lat           string `json:"lat"`
-	Lon           string `json:"lon"`
+	UUID                       string `json:"uuid"`
+	Name                       string `json:"name"`
+	Time                       string `json:"time"`
+	Title                      string `json:"title"`
+	Category                   string `json:"category"`
+	Address                    string `json:"address"`
+	AddressDetail              string `json:"address_detail"`
+	CostEstimate               string `json:"cost_estimate"`
+	DistanceKM                 string `json:"distance_km"`
+	TransportationCostEstimate string `json:"transportation_cost_estimate"`
+	Vehicle                    string `json:"vehicle"`
+	Notes                      string `json:"notes"`
+	GoogleMapsURL              string `json:"google_maps_url"`
+	Lat                        string `json:"lat"`
+	Lon                        string `json:"lon"`
 }
 
 type FoursquarePlaceRequest struct {
@@ -50,6 +53,12 @@ type FoursquarePlaceRequest struct {
 }
 
 type BudgetCheckResponse struct {
-	Code     string `json:"code"`
-	Messages string `json:"messages"`
+	Code     string                  `json:"code"`
+	Messages string                  `json:"messages"`
+	Data     BudgetCheckDataResponse `json:"data"`
+}
+
+type BudgetCheckDataResponse struct {
+	Reason     string `json:"reason"`
+	Suggestion string `json:"suggestion"`
 }
