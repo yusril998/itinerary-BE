@@ -109,18 +109,20 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 				Date    string `json:"date"`
 				Summary string `json:"summary"`
 				Items   []struct {
-					Name          string `json:"name"`
-					Time          string `json:"time"`
-					Title         string `json:"title"`
-					Category      string `json:"category"`
-					Address       string `json:"address"`
-					AddressDetail string `json:"address_detail"`
-					CostEstimate  string `json:"cost_estimate"`
-					DistanceKM    string `json:"distance_km"`
-					Notes         string `json:"notes"`
-					GoogleMapsURL string `json:"google_maps_url"`
-					Lat           string `json:"lat"`
-					Lon           string `json:"lon"`
+					Name                       string `json:"name"`
+					Time                       string `json:"time"`
+					Title                      string `json:"title"`
+					Category                   string `json:"category"`
+					Address                    string `json:"address"`
+					AddressDetail              string `json:"address_detail"`
+					CostEstimate               string `json:"cost_estimate"`
+					DistanceKM                 string `json:"distance_km"`
+					TransportationCostEstimate string `json:"transportation_cost_estimate"`
+					Vehicle                    string `json:"vehicle"`
+					Notes                      string `json:"notes"`
+					GoogleMapsURL              string `json:"google_maps_url"`
+					Lat                        string `json:"lat"`
+					Lon                        string `json:"lon"`
 				} `json:"items"`
 			} `json:"days"`
 		} `json:"itinerary"`
@@ -146,18 +148,20 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 		}
 		for _, it := range d.Items {
 			day.Items = append(day.Items, entities.ItinItem{
-				Name:          it.Name,
-				Time:          it.Time,
-				Title:         it.Title,
-				Category:      it.Category,
-				Address:       it.Address,
-				AddressDetail: it.AddressDetail,
-				CostEstimate:  it.CostEstimate,
-				DistanceKM:    it.DistanceKM,
-				Notes:         it.Notes,
-				GoogleMapsURL: it.GoogleMapsURL,
-				Lat:           it.Lat,
-				Lon:           it.Lon,
+				Name:                       it.Name,
+				Time:                       it.Time,
+				Title:                      it.Title,
+				Category:                   it.Category,
+				Address:                    it.Address,
+				AddressDetail:              it.AddressDetail,
+				CostEstimate:               it.CostEstimate,
+				DistanceKM:                 it.DistanceKM,
+				TransportationCostEstimate: it.TransportationCostEstimate,
+				Vehicle:                    it.Vehicle,
+				Notes:                      it.Notes,
+				GoogleMapsURL:              it.GoogleMapsURL,
+				Lat:                        it.Lat,
+				Lon:                        it.Lon,
 			})
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)

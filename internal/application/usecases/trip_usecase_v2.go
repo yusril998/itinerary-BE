@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
@@ -63,6 +64,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	out.Itinerary.TripName = req.TripName
 	out.Itinerary.Who = req.Who
 	out.Itinerary.Budget = req.Budget
+	out.Itinerary.SuggestBudget = ""
 	out.Itinerary.Departure = req.Departure
 	out.Itinerary.Destination = planEntity.Itinerary.Destination
 	out.Itinerary.StartDate = planEntity.Itinerary.StartDate
@@ -72,6 +74,8 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	out.Itinerary.DestinationInADay = req.DestinationInADay
 	out.Itinerary.TravelVibe = req.TravelVibe
 
+	var totalBudget float64
+
 	for i, d := range planEntity.Itinerary.Days {
 		day := dto.ItineraryDayV2{
 			UUID:    uuid.New().String(),
@@ -80,24 +84,47 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 			Summary: d.Summary,
 		}
 		for _, it := range d.Items {
+
+			cost := toFloat(it.CostEstimate)
+			transport := toFloat(it.TransportationCostEstimate)
+			itemTotal := cost + transport
+			totalBudget += itemTotal
+
+			lat, lon, err := utils.ResolveLatLon(it.GoogleMapsURL)
+			if err != nil {
+				fmt.Println("ERROR:", err)
+			} else {
+				fmt.Println("LAT:", lat)
+				fmt.Println("LON:", lon)
+			}
+
+			if lat == "" || lon == "" {
+				lat = it.Lat
+				lon = it.Lon
+			}
+
 			day.Items = append(day.Items, dto.ItineraryItemV2{
-				UUID:          uuid.New().String(),
-				Name:          it.Name,
-				Time:          it.Time,
-				Title:         it.Title,
-				Category:      it.Category,
-				Address:       it.Address,
-				AddressDetail: it.AddressDetail,
-				CostEstimate:  it.CostEstimate,
-				DistanceKM:    it.DistanceKM,
-				Notes:         it.Notes,
-				GoogleMapsURL: it.GoogleMapsURL,
-				Lat:           it.Lat,
-				Lon:           it.Lon,
+				UUID:                       uuid.New().String(),
+				Name:                       it.Name,
+				Time:                       it.Time,
+				Title:                      it.Title,
+				Category:                   it.Category,
+				Address:                    it.Address,
+				AddressDetail:              it.AddressDetail,
+				CostEstimate:               it.CostEstimate,
+				DistanceKM:                 it.DistanceKM,
+				TransportationCostEstimate: it.TransportationCostEstimate,
+				Vehicle:                    it.Vehicle,
+				Notes:                      it.Notes,
+				GoogleMapsURL:              it.GoogleMapsURL,
+				Lat:                        lat,
+				Lon:                        lon,
 			})
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)
 	}
+
+	out.Itinerary.SuggestBudget = fmt.Sprintf("%.0f", totalBudget)
 
 	return out, nil
 }
@@ -140,4 +167,12 @@ func (u *TripUsecaseItineraryV2) BudgetChecker(req dto.ItineraryDetailV2) (*dto.
 	}
 
 	return &resp, nil
+}
+
+func toFloat(s string) float64 {
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0
+	}
+	return f
 }
