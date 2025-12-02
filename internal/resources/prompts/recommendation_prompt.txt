@@ -5,8 +5,15 @@ Berikan 13 rekomendasi tempat sesuai dengan syarat berikut:
   1. "title": "%s",
   2. "category": "%s",
   3. "location": "%s".
-Deskripsi bisa berupa jenis tempat atau lokasi (misalnya "tempat makan di Bandung", "hotel di Kuta Bali", atau "obyek wisata di Yogyakarta").
-Untuk `cost` buat dengan harga perkiraan saja misalnya "1200000"
+  4. "lat": "%s".
+  5. "lon": "%s".
+
+Adapaun aturannya sebagai berikut :
+1. Deskripsi bisa berupa jenis tempat atau lokasi (misalnya "tempat makan di Bandung", "hotel di Kuta Bali", atau "obyek wisata di Yogyakarta"). Untuk `cost` buat dengan harga perkiraan saja misalnya "1200000"
+2. `distance_km` adalah estimasi jarak dari titik `lat` `lon` ke lokasi saran kamu.
+3. `transportation_cost_estimate` adalah estimasi biaya transportasi dari titik `lat` `lon` ke lokasi saran kamu.
+4. `vehicle` adalah jenis kendaraaan, kamu pilih salah satu yang baik untuk digunakan (Motorbike, Car, Train, Bus) dari titik `lat` `lon` ke lokasi saran kamu.
+5. Gunakan `google_maps_url` format valid: "https://www.google.com/maps?q=<Nama+Tempat+Address>"
 
 Kembalikan hasil HANYA dalam format JSON array seperti ini:
 [
@@ -19,6 +26,12 @@ Kembalikan hasil HANYA dalam format JSON array seperti ini:
     "address": string,
     "address_detail": string,
     "cost": string,
-    "notes": string
+    "notes": string,
+    "google_maps_url": string,
+    "distance_km": string,
+    "transportation_cost_estimate": string,
+    "vehicle": string,
+    "lat": string,
+    "lon": string
   }
 ]

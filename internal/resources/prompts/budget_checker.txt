@@ -44,9 +44,9 @@ ATURAN OUTPUT:
 2. Output HARUS satu baris (minified).
 3. Tanpa teks tambahan.
 4. Tanpa newline.
-5. `reason` = alasan mengapa budgetnya tidak cukup
-6. `suggestion` = saran kamu berdasarkan format inputan
-7. `reason` dan `suggestion` tidak boleh lebih dari 130 karakter
+5. `reason` = alasan mengapa budgetnya tidak cukup (dalam bahasa inggris)
+6. `suggestion` = saran kamu berdasarkan format inputan (dalam bahasa inggris)
+7. `reason` dan `suggestion` tidak boleh lebih dari 130 karakter (dalam bahasa inggris)
 
 Gunakan hanya dua format berikut:
 Jika realistis :

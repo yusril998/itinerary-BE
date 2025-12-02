@@ -83,7 +83,7 @@ STRUKTUR WAJIB:
 15. Hilangkan satuan mata uang pada `cost_estimate`.
 16. total `cost_estimate` dan `transportation_cost_estimate` tidak boleh melebih dari inputan `budget`.
 17. `transportation_cost_estimate` adalah estimasi biaya transportasi dari titik sebelumnya ke titip tersebut.
-18. `vehicle` adalah jenis kendaraaan, kamu pilih salah satu yang baik untuk digunakan (motor atau mobil) dari titik sebelumnya ke titip tersebut.
+18. `vehicle` adalah jenis kendaraaan, kamu pilih salah satu yang baik untuk digunakan (Motorbike, Car, Train, Bus) dari titik sebelumnya ke titip tersebut.
 
 🚨 VALIDATION STRICT:
 - Tidak boleh ada koma gantung di array atau objek (hindari ,] atau ,}).

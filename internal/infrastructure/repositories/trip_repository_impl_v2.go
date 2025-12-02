@@ -490,6 +490,9 @@ func sanitizeAIJSON(raw string) string {
 	reUnquotedValue := regexp.MustCompile(`:\s*([A-Za-z0-9&\/\-\+\.,' ]+)([,\]}])`)
 	clean = reUnquotedValue.ReplaceAllString(clean, `: "$1"$2`)
 
+	reTrailingComma := regexp.MustCompile(`,\s*([\]\}])`)
+	clean = reTrailingComma.ReplaceAllString(clean, "$1")
+
 	// --- FIX: ubah '": ]' jadi '": []' ---
 	reDanglingBracket := regexp.MustCompile(`:\s*\]`)
 	clean = reDanglingBracket.ReplaceAllString(clean, `: []`)
