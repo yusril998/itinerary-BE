@@ -14,16 +14,19 @@ type RecommendationResponseV2 struct {
 }
 
 type RecommendationResponseV3 struct {
-	UUID          string `json:"uuid"`
-	Name          string `json:"name"`
-	Time          string `json:"time"`
-	Title         string `json:"title"`
-	Category      string `json:"category"`
-	Address       string `json:"address"`
-	AddressDetail string `json:"address_detail"`
-	CostEstimate  string `json:"cost_estimate"`
-	DistanceKM    string `json:"distance_km"`
-	Notes         string `json:"notes"`
-	Lat           string `json:"lat"`
-	Lon           string `json:"lon"`
+	UUID                       string `json:"uuid"`
+	Name                       string `json:"name"`
+	Time                       string `json:"time"`
+	Title                      string `json:"title"`
+	Category                   string `json:"category"`
+	Address                    string `json:"address"`
+	AddressDetail              string `json:"address_detail"`
+	GoogleMapsUrl              string `json:"google_maps_url"`
+	CostEstimate               string `json:"cost_estimate"`
+	DistanceKM                 string `json:"distance_km"`
+	TransportationCostEstimate string `json:"transportation_cost_estimate"`
+	Vehicle                    string `json:"vehicle"`
+	Notes                      string `json:"notes"`
+	Lat                        string `json:"lat"`
+	Lon                        string `json:"lon"`
 }

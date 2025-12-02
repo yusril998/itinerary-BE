@@ -36,19 +36,36 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.Recommendati
 
 	var out []dto.RecommendationResponseV3
 	for _, r := range results {
+
+		lat, lon, err := utils.ResolveLatLon(fmt.Sprintf("%v", r["google_maps_url"]))
+		if err != nil {
+			fmt.Println("ERROR:", err)
+		} else {
+			fmt.Println("LAT:", lat)
+			fmt.Println("LON:", lon)
+		}
+
+		if lat == "" || lon == "" {
+			lat = fmt.Sprintf("%v", r["lat"])
+			lon = fmt.Sprintf("%v", r["lon"])
+		}
+
 		out = append(out, dto.RecommendationResponseV3{
-			UUID:          uuid.New().String(),
-			Name:          fmt.Sprintf("%v", r["name"]),
-			Time:          fmt.Sprintf("%v", r["time"]),
-			Title:         fmt.Sprintf("%v", r["title"]),
-			Category:      req.Category,
-			Address:       fmt.Sprintf("%v", r["address"]),
-			AddressDetail: fmt.Sprintf("%v", r["address_detail"]),
-			CostEstimate:  fmt.Sprintf("%v", r["cost"]),
-			DistanceKM:    "",
-			Notes:         fmt.Sprintf("%v", r["notes"]),
-			Lat:           "",
-			Lon:           "",
+			UUID:                       uuid.New().String(),
+			Name:                       fmt.Sprintf("%v", r["name"]),
+			Time:                       fmt.Sprintf("%v", r["time"]),
+			Title:                      fmt.Sprintf("%v", r["title"]),
+			Category:                   req.Category,
+			Address:                    fmt.Sprintf("%v", r["address"]),
+			AddressDetail:              fmt.Sprintf("%v", r["address_detail"]),
+			GoogleMapsUrl:              fmt.Sprintf("%v", r["google_maps_url"]),
+			CostEstimate:               fmt.Sprintf("%v", r["cost"]),
+			DistanceKM:                 fmt.Sprintf("%v", r["distance_km"]),
+			TransportationCostEstimate: fmt.Sprintf("%v", r["transportation_cost_estimate"]),
+			Vehicle:                    fmt.Sprintf("%v", r["vehicle"]),
+			Notes:                      fmt.Sprintf("%v", r["notes"]),
+			Lat:                        lat,
+			Lon:                        lon,
 		})
 	}
 
