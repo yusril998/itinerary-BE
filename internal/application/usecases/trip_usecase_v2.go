@@ -90,18 +90,18 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 			itemTotal := cost + transport
 			totalBudget += itemTotal
 
-			lat, lon, err := utils.ResolveLatLon(it.GoogleMapsURL)
-			if err != nil {
-				fmt.Println("ERROR:", err)
-			} else {
-				fmt.Println("LAT:", lat)
-				fmt.Println("LON:", lon)
-			}
+			// lat, lon, err := utils.ResolveLatLon(it.GoogleMapsURL)
+			// if err != nil {
+			// 	fmt.Println("ERROR:", err)
+			// } else {
+			// 	fmt.Println("LAT:", lat)
+			// 	fmt.Println("LON:", lon)
+			// }
 
-			if lat == "" || lon == "" {
-				lat = it.Lat
-				lon = it.Lon
-			}
+			// if lat == "" || lon == "" {
+			// 	lat = it.Lat
+			// 	lon = it.Lon
+			// }
 
 			day.Items = append(day.Items, dto.ItineraryItemV2{
 				UUID:                       uuid.New().String(),
@@ -117,8 +117,10 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 				Vehicle:                    it.Vehicle,
 				Notes:                      it.Notes,
 				GoogleMapsURL:              it.GoogleMapsURL,
-				Lat:                        lat,
-				Lon:                        lon,
+				// Lat:                        lat,
+				// Lon:                        lon,
+				Lat: it.Lat,
+				Lon: it.Lon,
 			})
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)
