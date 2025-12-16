@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"log"
-	"time"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/handler/response"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/database"
@@ -27,16 +26,16 @@ func main() {
 		log.Fatal("Failed to connect to database:", err)
 	}
 
-	// app := fiber.New(fiber.Config{ErrorHandler: fiberAppErrorHandler})
+	app := fiber.New(fiber.Config{ErrorHandler: fiberAppErrorHandler})
 
-	app := fiber.New(fiber.Config{
-		ErrorHandler: fiberAppErrorHandler,
+	// app := fiber.New(fiber.Config{
+	// 	ErrorHandler: fiberAppErrorHandler,
 
-		// Tambahkan timeout besar agar request berat (AI itinerary) tidak di-cut di 30 detik
-		ReadTimeout:  5 * time.Minute,
-		WriteTimeout: 5 * time.Minute,
-		IdleTimeout:  5 * time.Minute,
-	})
+	// 	// Tambahkan timeout besar agar request berat (AI itinerary) tidak di-cut di 30 detik
+	// 	ReadTimeout:  5 * time.Minute,
+	// 	WriteTimeout: 5 * time.Minute,
+	// 	IdleTimeout:  5 * time.Minute,
+	// })
 
 	//Middlewares
 	app.Use(logger.New())
