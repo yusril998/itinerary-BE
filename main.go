@@ -33,9 +33,9 @@ func main() {
 		ErrorHandler: fiberAppErrorHandler,
 
 		// Tambahkan timeout besar agar request berat (AI itinerary) tidak di-cut di 30 detik
-		ReadTimeout:  3 * time.Minute,
-		WriteTimeout: 3 * time.Minute,
-		IdleTimeout:  3 * time.Minute,
+		ReadTimeout:  5 * time.Minute,
+		WriteTimeout: 5 * time.Minute,
+		IdleTimeout:  5 * time.Minute,
 	})
 
 	//Middlewares
