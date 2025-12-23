@@ -90,18 +90,18 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 			itemTotal := cost + transport
 			totalBudget += itemTotal
 
-			// lat, lon, err := utils.ResolveLatLon(it.GoogleMapsURL)
-			// if err != nil {
-			// 	fmt.Println("ERROR:", err)
-			// } else {
-			// 	fmt.Println("LAT:", lat)
-			// 	fmt.Println("LON:", lon)
-			// }
+			lat, lon, err := utils.GetCoordinates(it.Name, req.Destination, os.Getenv("MAPBOX_ACCESS_TOKEN"))
+			if err != nil {
+				fmt.Println("ERROR:", err)
+			} else {
+				fmt.Println("LAT:", lat)
+				fmt.Println("LON:", lon)
+			}
 
-			// if lat == "" || lon == "" {
-			// 	lat = it.Lat
-			// 	lon = it.Lon
-			// }
+			if lat == "" || lon == "" {
+				lat = it.Lat
+				lon = it.Lon
+			}
 
 			day.Items = append(day.Items, dto.ItineraryItemV2{
 				UUID:                       uuid.New().String(),
