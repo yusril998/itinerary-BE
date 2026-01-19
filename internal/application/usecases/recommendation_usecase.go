@@ -3,7 +3,6 @@ package usecases
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
@@ -21,8 +20,17 @@ func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2) *Recommendat
 
 func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.RecommendationRequestV2) ([]dto.RecommendationResponseV3, error) {
 	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/recommendation_prompt.txt")
-	now := time.Now().UTC().Format(time.RFC3339)
-	prompt := fmt.Sprintf(promptTemplate, req.Title, req.Category, req.Location, now)
+
+	// Resolve center point for distance calculation
+	centerLat, centerLon, _ := utils.ResolveLatLon(req.Location)
+	if centerLat == "" {
+		centerLat = "0"
+	}
+	if centerLon == "" {
+		centerLon = "0"
+	}
+
+	prompt := fmt.Sprintf(promptTemplate, req.Title, req.Category, req.Location, centerLat, centerLon)
 
 	model := os.Getenv("OPENROUTER_MODEL")
 	if model == "" {
@@ -36,19 +44,9 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(req dto.Recommendati
 
 	var out []dto.RecommendationResponseV3
 	for _, r := range results {
-
-		lat, lon, err := utils.ResolveLatLon(fmt.Sprintf("%v", r["google_maps_url"]))
-		if err != nil {
-			fmt.Println("ERROR:", err)
-		} else {
-			fmt.Println("LAT:", lat)
-			fmt.Println("LON:", lon)
-		}
-
-		if lat == "" || lon == "" {
-			lat = fmt.Sprintf("%v", r["lat"])
-			lon = fmt.Sprintf("%v", r["lon"])
-		}
+		// Use lat/lon directly from LLM response
+		lat := fmt.Sprintf("%v", r["lat"])
+		lon := fmt.Sprintf("%v", r["lon"])
 
 		out = append(out, dto.RecommendationResponseV3{
 			UUID:                       uuid.New().String(),
