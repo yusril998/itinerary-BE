@@ -27,6 +27,12 @@ type CoordinateResult struct {
 
 // Fungsi GetCoordinates
 func GetCoordinates(placeName, cityName, accessToken string) (string, string, error) {
+	lat, lon, _, err := GetCoordinatesAndAddress(placeName, cityName, accessToken)
+	return lat, lon, err
+}
+
+// Fungsi GetCoordinatesAndAddress
+func GetCoordinatesAndAddress(placeName, cityName, accessToken string) (string, string, string, error) {
 	// Gabungkan nama tempat dan kota
 	query := fmt.Sprintf("%s, %s", placeName, cityName)
 
@@ -39,7 +45,7 @@ func GetCoordinates(placeName, cityName, accessToken string) (string, string, er
 	// Bangun Query Parameters
 	u, err := url.Parse(baseURL)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	params := url.Values{}
 	params.Add("access_token", accessToken)
@@ -53,26 +59,28 @@ func GetCoordinates(placeName, cityName, accessToken string) (string, string, er
 	// Lakukan Request GET
 	resp, err := client.Get(u.String())
 	if err != nil {
-		return "", "", fmt.Errorf("gagal melakukan request: %v", err)
+		return "", "", "", fmt.Errorf("gagal melakukan request: %v", err)
 	}
 	defer resp.Body.Close()
 
 	// Decode JSON
 	var mapboxResp MapboxResponse
 	if err := json.NewDecoder(resp.Body).Decode(&mapboxResp); err != nil {
-		return "", "", fmt.Errorf("gagal parsing JSON: %v", err)
+		return "", "", "", fmt.Errorf("gagal parsing JSON: %v", err)
 	}
 
 	// Cek Error dari API (misal token salah)
 	if mapboxResp.Message != "" {
-		return "", "", fmt.Errorf("mapbox API Error: %s", mapboxResp.Message)
+		return "", "", "", fmt.Errorf("mapbox API Error: %s", mapboxResp.Message)
 	}
 
 	// Cek apakah features ada isinya
 	if len(mapboxResp.Features) > 0 {
 		feature := mapboxResp.Features[0]
-		return fmt.Sprintf("%f", feature.Center[0]), fmt.Sprintf("%f", feature.Center[1]), nil
+		lat := fmt.Sprintf("%.6f", feature.Center[1])
+		lon := fmt.Sprintf("%.6f", feature.Center[0])
+		return lat, lon, feature.PlaceName, nil
 	}
 
-	return "", "", fmt.Errorf("lokasi tidak ditemukan untuk: %s", query)
+	return "", "", "", fmt.Errorf("lokasi tidak ditemukan untuk: %s", query)
 }
