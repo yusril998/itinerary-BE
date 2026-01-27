@@ -100,6 +100,36 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 
 			if err == nil {
 				// 2. Get Place Details
+				details, err := gp.GetPlaceDetails(placeID)
+				if err == nil {
+					latVal = details.Result.Geometry.Location.Lat
+					lonVal = details.Result.Geometry.Location.Lng
+					latStr = fmt.Sprintf("%.6f", latVal)
+					lonStr = fmt.Sprintf("%.6f", lonVal)
+					addrStr = details.Result.FormattedAddr
+					nameStr = details.Result.Name
+					urlStr = details.Result.URL
+					ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
+					totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+
+					if len(details.Result.Reviews) > 0 {
+						r := details.Result.Reviews[0]
+						reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
+						if len(reviewStr) > 200 {
+							reviewStr = reviewStr[:197] + "..."
+						}
+					}
+
+					if len(details.Result.Photos) > 0 {
+						photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
+					}
+				} else {
+					fmt.Printf("[GooglePlaces] Error getting details for '%s': %v\n", name, err)
+				}
+			} else {
+				// Fallback: try searching with just the name if specific location fails
+				placeID, err = gp.SearchPlaceID(name)
+				if err == nil {
 					details, err := gp.GetPlaceDetails(placeID)
 					if err == nil {
 						latVal = details.Result.Geometry.Location.Lat
@@ -111,7 +141,7 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 						urlStr = details.Result.URL
 						ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
 						totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
-						
+
 						if len(details.Result.Reviews) > 0 {
 							r := details.Result.Reviews[0]
 							reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
@@ -123,38 +153,8 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 						if len(details.Result.Photos) > 0 {
 							photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
 						}
-					} else {
-					fmt.Printf("[GooglePlaces] Error getting details for '%s': %v\n", name, err)
-				}
-			} else {
-				// Fallback: try searching with just the name if specific location fails
-						placeID, err = gp.SearchPlaceID(name)
-						if err == nil {
-							details, err := gp.GetPlaceDetails(placeID)
-							if err == nil {
-								latVal = details.Result.Geometry.Location.Lat
-								lonVal = details.Result.Geometry.Location.Lng
-								latStr = fmt.Sprintf("%.6f", latVal)
-								lonStr = fmt.Sprintf("%.6f", lonVal)
-								addrStr = details.Result.FormattedAddr
-								nameStr = details.Result.Name
-								urlStr = details.Result.URL
-								ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
-								totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
-								
-								if len(details.Result.Reviews) > 0 {
-									r := details.Result.Reviews[0]
-									reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
-									if len(reviewStr) > 200 {
-										reviewStr = reviewStr[:197] + "..."
-									}
-								}
-
-								if len(details.Result.Photos) > 0 {
-									photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
-								}
-							}
-						} else {
+					}
+				} else {
 					fmt.Printf("[GooglePlaces] Place not found for '%s': %v\n", name, err)
 				}
 			}
