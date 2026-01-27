@@ -42,6 +42,9 @@ type ItineraryItemV2 struct {
 	Vehicle                    string `json:"vehicle"`
 	Notes                      string `json:"notes"`
 	GoogleMapsURL              string `json:"google_maps_url"`
+	PhotoURL                   string `json:"photo_url"`
+	Rating                     string `json:"rating"`
+	UserRatingsTotal           string `json:"user_ratings_total"`
 	Lat                        string `json:"lat"`
 	Lon                        string `json:"lon"`
 }

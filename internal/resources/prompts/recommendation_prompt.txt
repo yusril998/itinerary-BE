@@ -16,9 +16,8 @@ Usulkan TEMPAT KANDIDAT yang:
 - Kemungkinan besar masih beroperasi
 
 JUMLAH DATA:
-- WAJIB memberikan MINIMAL 13 rekomendasi tempat
-- Jika data valid lebih dari 13 maka tampilkan 13 terbaik
-- Semakin banyak opsi valid, semakin baik
+- WAJIB memberikan 13 rekomendasi tempat
+- WAJIB tampilkan 13 terbaik
 - DILARANG mengisi dengan data fiktif
 
 BATASAN WAJIB:

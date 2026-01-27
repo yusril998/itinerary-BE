@@ -3,7 +3,6 @@ package usecases
 import (
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
@@ -68,10 +67,13 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 
-	// Worker Pool: Limit concurrent geocoding requests to 1
-	// OSM Nominatim Policy: Max 1 request per second.
-	// Parallel requests cause "context deadline exceeded" and IP bans.
-	sem := make(chan struct{}, 1)
+	// Initialize Google Places Config
+	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"))
+	unsplash := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
+
+	// Worker Pool: Limit concurrent requests
+	// Google Places API has higher limits than OSM, so we can increase concurrency slightly.
+	sem := make(chan struct{}, 5)
 
 	for _, item := range filtered {
 		wg.Add(1)
@@ -83,40 +85,123 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 			name := fmt.Sprintf("%v", data["name"])
 			address := fmt.Sprintf("%v", data["address"])
 
-			// 🔥 ALWAYS verify via geocoder (Try Name -> Address+City -> Address)
-			lat, lon, canonicalAddress, err := u.resolveCoordinates(
-				name,
-				address,
-				req.Location,
-			)
+			// Google Places Integration
+			// 1. Search Place ID
+			placeQuery := fmt.Sprintf("%s, %s", name, req.Location)
+			placeID, err := gp.SearchPlaceID(placeQuery)
 
-			// FINAL CHECK: If lat/lon is 0 or empty (Geocoding failed), SKIP this item.
-			// "Diusahakan tidak ada data dengan lat dan lon nya 0"
-			if err != nil || lat == "0" || lon == "0" || lat == "" || lon == "" {
-				fmt.Printf("[Skipped] Failed to resolve coordinates for '%s' (Addr: %s)\n", name, address)
+			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr string
+			var latVal, lonVal float64
+
+			if err == nil {
+				// 2. Get Place Details
+					details, err := gp.GetPlaceDetails(placeID)
+					if err == nil {
+						latVal = details.Result.Geometry.Location.Lat
+						lonVal = details.Result.Geometry.Location.Lng
+						latStr = fmt.Sprintf("%.6f", latVal)
+						lonStr = fmt.Sprintf("%.6f", lonVal)
+						addrStr = details.Result.FormattedAddr
+						nameStr = details.Result.Name
+						urlStr = details.Result.URL
+						ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
+						totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+						if len(details.Result.Photos) > 0 {
+							photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
+						}
+					} else {
+					fmt.Printf("[GooglePlaces] Error getting details for '%s': %v\n", name, err)
+				}
+			} else {
+				// Fallback: try searching with just the name if specific location fails
+						placeID, err = gp.SearchPlaceID(name)
+						if err == nil {
+							details, err := gp.GetPlaceDetails(placeID)
+							if err == nil {
+								latVal = details.Result.Geometry.Location.Lat
+								lonVal = details.Result.Geometry.Location.Lng
+								latStr = fmt.Sprintf("%.6f", latVal)
+								lonStr = fmt.Sprintf("%.6f", lonVal)
+								addrStr = details.Result.FormattedAddr
+								nameStr = details.Result.Name
+								urlStr = details.Result.URL
+								ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
+								totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+								if len(details.Result.Photos) > 0 {
+									photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
+								}
+							}
+						} else {
+					fmt.Printf("[GooglePlaces] Place not found for '%s': %v\n", name, err)
+				}
+			}
+
+			// Validate coordinates. If Google Places failed, skip or use AI data?
+			// User instruction: "Pastikan bahwa logika rekomendasi menghasilkan hasil yang konsisten dan akurat dengan memanfaatkan data dari Google Places API."
+			// User also said: "Lokasi dengan lat/lon = '0' TIDAK akan ditampilkan di peta" in the prompt.
+			// So if we fail to get coordinates, we should probably skip it to ensure quality.
+
+			if latStr == "" || lonStr == "" || latStr == "0" || lonStr == "0" {
+				// Attempt to use AI provided address as fallback?
+				// But user wants "data dari Google Places API (bukan dari AI) sebagai sumber kebenaran akhir".
+				// So if GP fails, we might want to discard.
+				// However, strictly discarding might result in too few recommendations.
+				// Let's stick to the behavior: if no coords, skip.
+				fmt.Printf("[Skipped] Failed to resolve coordinates for '%s'\n", name)
 				return
 			}
 
-			if canonicalAddress != "" {
-				address = canonicalAddress
+			// Unsplash Fallback
+			if photoURL == "" {
+				uPhoto, err := unsplash.SearchPhoto(name)
+				if err == nil && uPhoto != "" {
+					photoURL = uPhoto
+				} else {
+					// Default fallback image if both fail?
+					// User said: "jika null atau spaces tidak ada foto maka ambil unsplash"
+					// If Unsplash also fails, it will remain empty or we can set a placeholder.
+					// For now, let's set a default placeholder if user wants robust UI.
+					// But user only mentioned Unsplash.
+					// Let's stick to empty string or maybe a generic travel photo if Unsplash fails.
+					// I'll leave it empty or user provided URL in frontend logic: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"
+					// I will use that default if Unsplash fails.
+					photoURL = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"
+				}
+			}
+
+			// Use Google Places data if available, otherwise fallback to AI data (which shouldn't happen if we skip empty coords)
+			finalName := nameStr
+			if finalName == "" {
+				finalName = name
+			}
+			finalAddress := addrStr
+			if finalAddress == "" {
+				finalAddress = address
+			}
+			finalURL := urlStr
+			if finalURL == "" {
+				finalURL = fmt.Sprintf("%v", data["google_maps_url"])
 			}
 
 			respItem := dto.RecommendationResponseV3{
 				UUID:                       uuid.NewString(),
-				Name:                       name,
+				Name:                       finalName,
 				Time:                       fmt.Sprintf("%v", data["time"]),
 				Title:                      fmt.Sprintf("%v", data["title"]),
 				Category:                   req.Category,
-				Address:                    address,
+				Address:                    finalAddress,
 				AddressDetail:              fmt.Sprintf("%v", data["address_detail"]),
-				GoogleMapsUrl:              fmt.Sprintf("%v", data["google_maps_url"]),
+				GoogleMapsUrl:              finalURL,
 				CostEstimate:               fmt.Sprintf("%v", data["cost"]),
 				DistanceKM:                 fmt.Sprintf("%v", data["distance_km"]),
 				TransportationCostEstimate: fmt.Sprintf("%v", data["transportation_cost_estimate"]),
 				Vehicle:                    fmt.Sprintf("%v", data["vehicle"]),
 				Notes:                      fmt.Sprintf("%v", data["notes"]),
-				Lat:                        lat,
-				Lon:                        lon,
+				Lat:                        latStr,
+				Lon:                        lonStr,
+				PhotoURL:                   photoURL,
+				Rating:                     ratingStr,
+				UserRatingsTotal:           totalRatingsStr,
 			}
 
 			mu.Lock()
@@ -129,48 +214,10 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 	return out, nil
 }
 
-func (u *RecommendationUsecaseV2) resolveCoordinates(
+// Deprecated: resolveCoordinates is replaced by Google Places API integration
+func (u *RecommendationUsecaseV2) resolveCoordinates_OLD(
 	name, address, location string,
 ) (string, string, string, error) {
-
-	mapboxToken := os.Getenv("MAPBOX_ACCESS_TOKEN")
-
-	// 1️⃣ Mapbox POI-first (with Circuit Breaker logic)
-	// In a real enterprise system, use a library like hystrix-go or gobreaker.
-	// Here we check if token exists. If Mapbox fails often, we should log metrics.
-	if mapboxToken != "" {
-		lat, lon, canonicalAddr, err :=
-			utils.GetCoordinatesAndAddress(name, location, mapboxToken)
-		if err == nil {
-			return lat, lon, canonicalAddr, nil
-		}
-		// If Mapbox fails, we log it. If using Prometheus, inc counter here.
-		fmt.Printf("[Geocoding] Mapbox failed for '%s': %v\n", name, err)
-	}
-
-	// 2️⃣ OSM fallback by name + city
-	query := fmt.Sprintf("%s, %s", name, location)
-	if lat, lon, addr, err := utils.GetCoordinatesOSMAndAddress(query); err == nil {
-		return lat, lon, addr, nil
-	}
-
-	// 3️⃣ OSM fallback by Address + City (High Priority Fallback)
-	// This handles "Jika 0, cari berdasarkan alamat" with better context
-	if address != "" {
-		cleanAddr := strings.TrimSpace(address)
-		// Try Address + Location first (more specific)
-		queryAddr := fmt.Sprintf("%s, %s", cleanAddr, location)
-		if lat, lon, addr, err := utils.GetCoordinatesOSMAndAddress(queryAddr); err == nil {
-			fmt.Printf("[Geocoding] Recovered '%s' using Address+City: %s\n", name, queryAddr)
-			return lat, lon, addr, nil
-		}
-
-		// 4️⃣ OSM fallback by Raw Address
-		if lat, lon, addr, err := utils.GetCoordinatesOSMAndAddress(cleanAddr); err == nil {
-			fmt.Printf("[Geocoding] Recovered '%s' using Raw Address: %s\n", name, cleanAddr)
-			return lat, lon, addr, nil
-		}
-	}
-
-	return "", "", "", fmt.Errorf("geocoding failed")
+	// ... (implementation removed)
+	return "", "", "", nil
 }

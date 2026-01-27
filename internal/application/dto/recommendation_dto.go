@@ -29,4 +29,7 @@ type RecommendationResponseV3 struct {
 	Notes                      string `json:"notes"`
 	Lat                        string `json:"lat"`
 	Lon                        string `json:"lon"`
+	PhotoURL                   string `json:"photo_url"`
+	Rating                     string `json:"rating"`
+	UserRatingsTotal           string `json:"user_ratings_total"`
 }
