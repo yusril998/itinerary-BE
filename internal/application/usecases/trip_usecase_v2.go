@@ -10,14 +10,19 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 )
 
 type TripUsecaseItineraryV2 struct {
-	repo repositories.TripRepositoryV2
+	repo        repositories.TripRepositoryV2
+	RedisClient *redis.Client
 }
 
-func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2) *TripUsecaseItineraryV2 {
-	return &TripUsecaseItineraryV2{repo: repo}
+func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2, redisClient *redis.Client) *TripUsecaseItineraryV2 {
+	return &TripUsecaseItineraryV2{
+		repo:        repo,
+		RedisClient: redisClient,
+	}
 }
 
 type BudgetCheckResponse struct {
@@ -77,7 +82,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	var totalBudget float64
 
 	// Initialize Google Places Config
-	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"))
+	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"), u.RedisClient)
 	us := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
 
 	for i, d := range planEntity.Itinerary.Days {
@@ -101,7 +106,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 			placeQuery := fmt.Sprintf("%s, %s", it.Name, req.Destination)
 			placeID, err := gp.SearchPlaceID(placeQuery)
 
-			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr string
+			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr, reviewStr string
 			var latVal, lonVal float64
 
 			if err == nil {
@@ -116,6 +121,14 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 					urlStr = details.Result.URL
 					ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
 					totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+
+					if len(details.Result.Reviews) > 0 {
+						r := details.Result.Reviews[0]
+						reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
+						if len(reviewStr) > 200 {
+							reviewStr = reviewStr[:197] + "..."
+						}
+					}
 
 					if len(details.Result.Photos) > 0 {
 						photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
@@ -191,6 +204,7 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 				UserRatingsTotal:           totalRatingsStr,
 				Lat:                        latStr,
 				Lon:                        lonStr,
+				Review:                     reviewStr,
 			})
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)

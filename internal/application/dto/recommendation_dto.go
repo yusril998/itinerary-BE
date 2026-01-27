@@ -32,4 +32,5 @@ type RecommendationResponseV3 struct {
 	PhotoURL                   string `json:"photo_url"`
 	Rating                     string `json:"rating"`
 	UserRatingsTotal           string `json:"user_ratings_total"`
+	Review                     string `json:"review"`
 }

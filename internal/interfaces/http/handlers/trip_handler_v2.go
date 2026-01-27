@@ -4,13 +4,22 @@ import (
 	"os"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/usecases"
 	infraRepo "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
 )
 
-func GenerateTripHandlerV2(c *fiber.Ctx) error {
+type TripHandlerV2 struct {
+	RedisClient *redis.Client
+}
+
+func NewTripHandlerV2(redisClient *redis.Client) *TripHandlerV2 {
+	return &TripHandlerV2{RedisClient: redisClient}
+}
+
+func (h *TripHandlerV2) GenerateTripHandlerV2(c *fiber.Ctx) error {
 	var req dto.ItineraryDetailV2
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
@@ -19,7 +28,7 @@ func GenerateTripHandlerV2(c *fiber.Ctx) error {
 	// start := time.Now()
 
 	repo := infraRepo.NewTripRepositoryImplV2(getOpenRouterAPIKey())
-	uc := usecases.NewTripUsecaseItineraryV2(repo)
+	uc := usecases.NewTripUsecaseItineraryV2(repo, h.RedisClient)
 
 	budgetResp, err := uc.BudgetChecker(req)
 	if err != nil {
@@ -78,7 +87,7 @@ func getenv(k, def string) string {
 	return def
 }
 
-func GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
+func (h *TripHandlerV2) GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
 	var req dto.RecommendationRequestV2
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
@@ -87,7 +96,7 @@ func GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
 	}
 
 	repo := infraRepo.NewTripRepositoryImplV2(os.Getenv("OPENROUTER_API_KEY"))
-	usecase := usecases.NewRecommendationUsecaseV2(repo)
+	usecase := usecases.NewRecommendationUsecaseV2(repo, h.RedisClient)
 
 	results, err := usecase.GenerateRecommendationsV2(req)
 	if err != nil {
@@ -99,7 +108,7 @@ func GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
 	return c.JSON(results)
 }
 
-func GenerateDetailHandler(c *fiber.Ctx) error {
+func (h *TripHandlerV2) GenerateDetailHandler(c *fiber.Ctx) error {
 	var req dto.DetailRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
@@ -115,7 +124,7 @@ func GenerateDetailHandler(c *fiber.Ctx) error {
 	}
 
 	repo := infraRepo.NewTripRepositoryImplV2(os.Getenv("OPENROUTER_API_KEY"))
-	usecase := usecases.NewDetailUsecase(repo)
+	usecase := usecases.NewDetailUsecase(repo, h.RedisClient)
 
 	result, err := usecase.GenerateDetail(req)
 	if err != nil {

@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,18 +10,23 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 )
 
 type GooglePlacesConfig struct {
-	APIKey string
+	APIKey      string
+	RedisClient *redis.Client
 }
 
 type GooglePlaceTextSearchResponse struct {
 	Results []struct {
-		PlaceID      string `json:"place_id"`
-		Name         string `json:"name"`
-		FormattedAddr string `json:"formatted_address"`
-		Geometry     struct {
+		PlaceID              string `json:"place_id"`
+		Name                 string `json:"name"`
+		FormattedAddr        string `json:"formatted_address"`
+		FormattedPhoneNumber string `json:"formatted_phone_number"`
+		Website              string `json:"website"`
+		Geometry             struct {
 			Location struct {
 				Lat float64 `json:"lat"`
 				Lng float64 `json:"lng"`
@@ -36,20 +42,36 @@ type GooglePlacePhoto struct {
 	Width          int    `json:"width"`
 }
 
+type GooglePlaceReview struct {
+	AuthorName              string `json:"author_name"`
+	AuthorURL               string `json:"author_url"`
+	Language                string `json:"language"`
+	OriginalLanguage        string `json:"original_language"`
+	ProfilePhotoURL         string `json:"profile_photo_url"`
+	Rating                  int    `json:"rating"`
+	RelativeTimeDescription string `json:"relative_time_description"`
+	Text                    string `json:"text"`
+	Time                    int64  `json:"time"`
+	Translated              bool   `json:"translated"`
+}
+
 type GooglePlaceDetailsResponse struct {
 	Result struct {
-		PlaceID      string `json:"place_id"`
-		Name         string `json:"name"`
-		FormattedAddr string `json:"formatted_address"`
-		Geometry     struct {
+		PlaceID              string `json:"place_id"`
+		Name                 string `json:"name"`
+		FormattedAddr        string `json:"formatted_address"`
+		FormattedPhoneNumber string `json:"formatted_phone_number"`
+		Website              string `json:"website"`
+		Geometry             struct {
 			Location struct {
 				Lat float64 `json:"lat"`
 				Lng float64 `json:"lng"`
 			} `json:"location"`
 		} `json:"geometry"`
-		Rating       float64 `json:"rating"`
-		UserRatingsTotal int `json:"user_ratings_total"`
-		OpeningHours struct {
+		Rating           float64             `json:"rating"`
+		UserRatingsTotal int                 `json:"user_ratings_total"`
+		Reviews          []GooglePlaceReview `json:"reviews"`
+		OpeningHours     struct {
 			WeekdayText []string `json:"weekday_text"`
 			OpenNow     bool     `json:"open_now"`
 		} `json:"opening_hours"`
@@ -59,14 +81,29 @@ type GooglePlaceDetailsResponse struct {
 	Status string `json:"status"`
 }
 
-func NewGooglePlacesConfig(apiKey string) *GooglePlacesConfig {
+func NewGooglePlacesConfig(apiKey string, redisClient *redis.Client) *GooglePlacesConfig {
 	return &GooglePlacesConfig{
-		APIKey: apiKey,
+		APIKey:      apiKey,
+		RedisClient: redisClient,
 	}
 }
 
 // SearchPlaceID searches for a place using Text Search and returns the first result's Place ID.
 func (c *GooglePlacesConfig) SearchPlaceID(query string) (string, error) {
+	// Gunakan timeout pendek (200ms) untuk Redis agar tidak blocking jika Redis down/lambat
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	cacheKey := "google_place_id:" + query
+
+	// 1. Check Cache
+	if c.RedisClient != nil {
+		val, err := c.RedisClient.Get(ctx, cacheKey).Result()
+		if err == nil && val != "" {
+			return val, nil
+		}
+	}
+
 	endpoint := "https://maps.googleapis.com/maps/api/place/textsearch/json"
 	u, err := url.Parse(endpoint)
 	if err != nil {
@@ -102,11 +139,39 @@ func (c *GooglePlacesConfig) SearchPlaceID(query string) (string, error) {
 		return "", fmt.Errorf("place not found")
 	}
 
-	return result.Results[0].PlaceID, nil
+	placeID := result.Results[0].PlaceID
+
+	// 2. Set Cache (7 days for Place ID mapping)
+	if c.RedisClient != nil {
+		// Gunakan context baru & goroutine untuk set agar tidak menghambat response time
+		go func() {
+			ctxBg := context.Background()
+			c.RedisClient.Set(ctxBg, cacheKey, placeID, 168*time.Hour)
+		}()
+	}
+
+	return placeID, nil
 }
 
 // GetPlaceDetails retrieves details for a given Place ID.
 func (c *GooglePlacesConfig) GetPlaceDetails(placeID string) (*GooglePlaceDetailsResponse, error) {
+	// Gunakan timeout pendek (200ms) untuk Redis
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	cacheKey := "google_place_details:" + placeID
+
+	// 1. Check Cache
+	if c.RedisClient != nil {
+		val, err := c.RedisClient.Get(ctx, cacheKey).Result()
+		if err == nil && val != "" {
+			var result GooglePlaceDetailsResponse
+			if err := json.Unmarshal([]byte(val), &result); err == nil {
+				return &result, nil
+			}
+		}
+	}
+
 	endpoint := "https://maps.googleapis.com/maps/api/place/details/json"
 	u, err := url.Parse(endpoint)
 	if err != nil {
@@ -138,6 +203,16 @@ func (c *GooglePlacesConfig) GetPlaceDetails(placeID string) (*GooglePlaceDetail
 
 	if result.Status != "OK" {
 		return nil, fmt.Errorf("google places api error: %s", result.Status)
+	}
+
+	// 2. Set Cache (48 hours for details)
+	if c.RedisClient != nil {
+		go func() {
+			if data, err := json.Marshal(result); err == nil {
+				ctxBg := context.Background()
+				c.RedisClient.Set(ctxBg, cacheKey, string(data), 48*time.Hour)
+			}
+		}()
 	}
 
 	return &result, nil

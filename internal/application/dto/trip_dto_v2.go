@@ -47,6 +47,7 @@ type ItineraryItemV2 struct {
 	UserRatingsTotal           string `json:"user_ratings_total"`
 	Lat                        string `json:"lat"`
 	Lon                        string `json:"lon"`
+	Review                     string `json:"review"`
 }
 
 type FoursquarePlaceRequest struct {

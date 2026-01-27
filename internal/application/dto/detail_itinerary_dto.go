@@ -13,6 +13,10 @@ type NearbyAttractionResponse struct {
 	Rating                     float64 `json:"rating"`
 	ReviewCount                int     `json:"review_count"`
 	Description                string  `json:"description"`
+	PhotoURL                   string  `json:"photo_url"`
+	Lat                        float64 `json:"lat"`
+	Lon                        float64 `json:"lon"`
+	GoogleMapsURL              string  `json:"google_maps_url"`
 }
 
 type DetailResponse struct {
@@ -26,4 +30,8 @@ type DetailResponse struct {
 	Rating            float64                    `json:"rating"`
 	ReviewSummary     string                     `json:"review_summary"`
 	NearbyAttractions []NearbyAttractionResponse `json:"nearby_attractions"`
+	PhotoURLs         []string                   `json:"photo_urls"`
+	Lat               float64                    `json:"lat"`
+	Lon               float64                    `json:"lon"`
+	GoogleMapsURL     string                     `json:"google_maps_url"`
 }

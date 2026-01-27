@@ -26,7 +26,7 @@ func SetupRoutes(app *fiber.App, database *database.Database, cfg *config.Config
 	agent.SetupAIAgentRoutes(api, aiHandler)
 
 	// Agent V2
-	agent.RegisterTripRoutesV2(app, cfg)
+	agent.RegisterTripRoutesV2(app, cfg, redisClient)
 
 	//Other Setup routes here
 }

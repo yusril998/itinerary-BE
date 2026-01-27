@@ -9,14 +9,19 @@ import (
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 )
 
 type RecommendationUsecaseV2 struct {
-	repo repositories.TripRepositoryV2
+	repo        repositories.TripRepositoryV2
+	RedisClient *redis.Client
 }
 
-func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2) *RecommendationUsecaseV2 {
-	return &RecommendationUsecaseV2{repo: repo}
+func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2, redisClient *redis.Client) *RecommendationUsecaseV2 {
+	return &RecommendationUsecaseV2{
+		repo:        repo,
+		RedisClient: redisClient,
+	}
 }
 
 func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
@@ -68,7 +73,7 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 	var wg sync.WaitGroup
 
 	// Initialize Google Places Config
-	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"))
+	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"), u.RedisClient)
 	unsplash := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
 
 	// Worker Pool: Limit concurrent requests
@@ -90,7 +95,7 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 			placeQuery := fmt.Sprintf("%s, %s", name, req.Location)
 			placeID, err := gp.SearchPlaceID(placeQuery)
 
-			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr string
+			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr, reviewStr string
 			var latVal, lonVal float64
 
 			if err == nil {
@@ -106,6 +111,15 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 						urlStr = details.Result.URL
 						ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
 						totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+						
+						if len(details.Result.Reviews) > 0 {
+							r := details.Result.Reviews[0]
+							reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
+							if len(reviewStr) > 200 {
+								reviewStr = reviewStr[:197] + "..."
+							}
+						}
+
 						if len(details.Result.Photos) > 0 {
 							photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
 						}
@@ -127,6 +141,15 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 								urlStr = details.Result.URL
 								ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
 								totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+								
+								if len(details.Result.Reviews) > 0 {
+									r := details.Result.Reviews[0]
+									reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
+									if len(reviewStr) > 200 {
+										reviewStr = reviewStr[:197] + "..."
+									}
+								}
+
 								if len(details.Result.Photos) > 0 {
 									photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
 								}
@@ -202,6 +225,7 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 				PhotoURL:                   photoURL,
 				Rating:                     ratingStr,
 				UserRatingsTotal:           totalRatingsStr,
+				Review:                     reviewStr,
 			}
 
 			mu.Lock()
