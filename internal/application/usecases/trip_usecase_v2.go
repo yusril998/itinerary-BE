@@ -76,6 +76,10 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 
 	var totalBudget float64
 
+	// Initialize Google Places Config
+	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"))
+	us := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
+
 	for i, d := range planEntity.Itinerary.Days {
 		day := dto.ItineraryDayV2{
 			UUID:    uuid.New().String(),
@@ -83,44 +87,110 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 			Date:    d.Date,
 			Summary: d.Summary,
 		}
-		for _, it := range d.Items {
+
+		var prevLat, prevLon float64
+
+		for idx, it := range d.Items {
 
 			cost := toFloat(it.CostEstimate)
 			transport := toFloat(it.TransportationCostEstimate)
 			itemTotal := cost + transport
 			totalBudget += itemTotal
 
-			lat, lon, err := utils.GetCoordinates(it.Name, req.Destination, os.Getenv("MAPBOX_ACCESS_TOKEN"))
-			if err != nil {
-				fmt.Println("ERROR:", err)
+			// Google Places Integration
+			placeQuery := fmt.Sprintf("%s, %s", it.Name, req.Destination)
+			placeID, err := gp.SearchPlaceID(placeQuery)
+
+			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr string
+			var latVal, lonVal float64
+
+			if err == nil {
+				details, err := gp.GetPlaceDetails(placeID)
+				if err == nil {
+					latVal = details.Result.Geometry.Location.Lat
+					lonVal = details.Result.Geometry.Location.Lng
+					latStr = fmt.Sprintf("%.6f", latVal)
+					lonStr = fmt.Sprintf("%.6f", lonVal)
+					addrStr = details.Result.FormattedAddr
+					nameStr = details.Result.Name
+					urlStr = details.Result.URL
+					ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
+					totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+
+					if len(details.Result.Photos) > 0 {
+						photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
+					}
+				} else {
+					fmt.Printf("Error getting details for %s: %v\n", it.Name, err)
+				}
 			} else {
-				fmt.Println("LAT:", lat)
-				fmt.Println("LON:", lon)
+				fmt.Printf("Error searching place %s: %v\n", it.Name, err)
 			}
 
-			if lat == "" || lon == "" {
-				lat = it.Lat
-				lon = it.Lon
+			// Fallback to AI values if API fails or returns empty
+			if latStr == "" {
+				latStr = it.Lat
+				lonStr = it.Lon
+				latVal = utils.ParseFloatSafe(it.Lat)
+				lonVal = utils.ParseFloatSafe(it.Lon)
+			}
+			if addrStr == "" {
+				addrStr = it.Address
+			}
+			if nameStr == "" {
+				nameStr = it.Name
+			}
+			if urlStr == "" {
+				urlStr = it.GoogleMapsURL
+			}
+
+			// Fallback Photo to Unsplash if empty
+			if photoURL == "" {
+				// Try specific query
+				p, err := us.SearchPhoto(placeQuery)
+				if err == nil && p != "" {
+					photoURL = p
+				} else {
+					// Try generic query
+					p, _ := us.SearchPhoto(it.Category) // fallback to category
+					photoURL = p
+				}
+			}
+
+			// Calculate Distance
+			var distanceKM string
+			if idx > 0 && prevLat != 0 && prevLon != 0 && latVal != 0 && lonVal != 0 {
+				dist := utils.CalculateDistance(prevLat, prevLon, latVal, lonVal)
+				distanceKM = fmt.Sprintf("%.2f", dist)
+			} else {
+				distanceKM = it.DistanceKM // Keep AI estimate for first item or if calc fails
+			}
+
+			// Update prev
+			if latVal != 0 && lonVal != 0 {
+				prevLat = latVal
+				prevLon = lonVal
 			}
 
 			day.Items = append(day.Items, dto.ItineraryItemV2{
 				UUID:                       uuid.New().String(),
-				Name:                       it.Name,
+				Name:                       nameStr,
 				Time:                       it.Time,
 				Title:                      it.Title,
 				Category:                   it.Category,
-				Address:                    it.Address,
+				Address:                    addrStr,
 				AddressDetail:              it.AddressDetail,
 				CostEstimate:               it.CostEstimate,
-				DistanceKM:                 it.DistanceKM,
+				DistanceKM:                 distanceKM,
 				TransportationCostEstimate: it.TransportationCostEstimate,
 				Vehicle:                    it.Vehicle,
 				Notes:                      it.Notes,
-				GoogleMapsURL:              it.GoogleMapsURL,
-				// Lat:                        lat,
-				// Lon:                        lon,
-				Lat: it.Lat,
-				Lon: it.Lon,
+				GoogleMapsURL:              urlStr,
+				PhotoURL:                   photoURL,
+				Rating:                     ratingStr,
+				UserRatingsTotal:           totalRatingsStr,
+				Lat:                        latStr,
+				Lon:                        lonStr,
 			})
 		}
 		out.Itinerary.Days = append(out.Itinerary.Days, day)
