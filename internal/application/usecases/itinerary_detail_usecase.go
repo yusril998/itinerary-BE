@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sync"
@@ -12,14 +13,16 @@ import (
 )
 
 type DetailItinerary struct {
-	repo        repositories.TripRepositoryV2
-	RedisClient *redis.Client
+	repo         repositories.TripRepositoryV2
+	RedisClient  *redis.Client
+	placeService *PlaceService
 }
 
-func NewDetailUsecase(repo repositories.TripRepositoryV2, redisClient *redis.Client) *DetailItinerary {
+func NewDetailUsecase(repo repositories.TripRepositoryV2, redisClient *redis.Client, placeService *PlaceService) *DetailItinerary {
 	return &DetailItinerary{
-		repo:        repo,
-		RedisClient: redisClient,
+		repo:         repo,
+		RedisClient:  redisClient,
+		placeService: placeService,
 	}
 }
 
@@ -121,44 +124,39 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		}
 	}
 
-	// Google Places Integration
-	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"), u.RedisClient)
-
+	// Google Places Integration via PlaceService
 	// 1. Enrich Main Place
-	mainQuery := fmt.Sprintf("%s, %s", name, location)
-	mainPlaceID, err := gp.SearchPlaceID(mainQuery)
+	placeData, err := u.placeService.GetOrEnrichPlace(context.Background(), name, location)
+
 	var mainPhotoURLs []string
 	var mainGoogleMapsURL string
 	var mainLat, mainLon float64
 
-	if err == nil {
-		details, err := gp.GetPlaceDetails(mainPlaceID)
-		if err == nil {
-			mainLat = details.Result.Geometry.Location.Lat
-			mainLon = details.Result.Geometry.Location.Lng
-			mainGoogleMapsURL = details.Result.URL
-			
-			// Get up to 6 photos
-			maxPhotos := 6
-			if len(details.Result.Photos) < maxPhotos {
-				maxPhotos = len(details.Result.Photos)
-			}
-			for i := 0; i < maxPhotos; i++ {
-				mainPhotoURLs = append(mainPhotoURLs, gp.GetPhotoURL(details.Result.Photos[i].PhotoReference, 800))
-			}
+	if err == nil && placeData != nil {
+		mainLat = placeData.Latitude
+		mainLon = placeData.Longitude
+		mainGoogleMapsURL = placeData.GoogleMapsURL
 
-			// Update fields if available
-			if details.Result.Website != "" {
-				w := details.Result.Website
-				websitePtr = &w
-			}
-			if details.Result.FormattedPhoneNumber != "" {
-				p := details.Result.FormattedPhoneNumber
-				phonePtr = &p
-			}
-			if details.Result.Rating > 0 {
-				rating = details.Result.Rating
-			}
+		// Get up to 6 photos
+		maxPhotos := 6
+		if len(placeData.Photos) < maxPhotos {
+			maxPhotos = len(placeData.Photos)
+		}
+		for i := 0; i < maxPhotos; i++ {
+			mainPhotoURLs = append(mainPhotoURLs, placeData.Photos[i].PublicURL)
+		}
+
+		// Update fields if available
+		if placeData.Website != "" {
+			w := placeData.Website
+			websitePtr = &w
+		}
+		if placeData.Phone != "" {
+			p := placeData.Phone
+			phonePtr = &p
+		}
+		if placeData.Rating > 0 {
+			rating = placeData.Rating
 		}
 	}
 
@@ -174,23 +172,19 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 			defer func() { <-sem }()
 
 			item := &nearby[idx]
-			query := fmt.Sprintf("%s, %s", item.Name, location) // Use main location context
-			placeID, err := gp.SearchPlaceID(query)
-			if err == nil {
-				details, err := gp.GetPlaceDetails(placeID)
-				if err == nil {
-					item.Lat = details.Result.Geometry.Location.Lat
-					item.Lon = details.Result.Geometry.Location.Lng
-					item.GoogleMapsURL = details.Result.URL
-					if len(details.Result.Photos) > 0 {
-						item.PhotoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
-					}
-					if details.Result.Rating > 0 {
-						item.Rating = details.Result.Rating
-					}
-					if details.Result.UserRatingsTotal > 0 {
-						item.ReviewCount = details.Result.UserRatingsTotal
-					}
+			pData, err := u.placeService.GetOrEnrichPlace(context.Background(), item.Name, location)
+			if err == nil && pData != nil {
+				item.Lat = pData.Latitude
+				item.Lon = pData.Longitude
+				item.GoogleMapsURL = pData.GoogleMapsURL
+				if len(pData.Photos) > 0 {
+					item.PhotoURL = pData.Photos[0].PublicURL
+				}
+				if pData.Rating > 0 {
+					item.Rating = pData.Rating
+				}
+				if pData.UserRatingsTotal > 0 {
+					item.ReviewCount = pData.UserRatingsTotal
 				}
 			}
 		}(i)

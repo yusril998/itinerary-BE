@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sync"
@@ -13,14 +14,16 @@ import (
 )
 
 type RecommendationUsecaseV2 struct {
-	repo        repositories.TripRepositoryV2
-	RedisClient *redis.Client
+	repo         repositories.TripRepositoryV2
+	RedisClient  *redis.Client
+	placeService *PlaceService
 }
 
-func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2, redisClient *redis.Client) *RecommendationUsecaseV2 {
+func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2, redisClient *redis.Client, placeService *PlaceService) *RecommendationUsecaseV2 {
 	return &RecommendationUsecaseV2{
-		repo:        repo,
-		RedisClient: redisClient,
+		repo:         repo,
+		RedisClient:  redisClient,
+		placeService: placeService,
 	}
 }
 
@@ -72,8 +75,7 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 
-	// Initialize Google Places Config
-	gp := utils.NewGooglePlacesConfig(os.Getenv("GOOGLE_PLACES_API_KEY"), u.RedisClient)
+	// Initialize Unsplash Config
 	unsplash := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
 
 	// Worker Pool: Limit concurrent requests
@@ -90,73 +92,26 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 			name := fmt.Sprintf("%v", data["name"])
 			address := fmt.Sprintf("%v", data["address"])
 
-			// Google Places Integration
-			// 1. Search Place ID
-			placeQuery := fmt.Sprintf("%s, %s", name, req.Location)
-			placeID, err := gp.SearchPlaceID(placeQuery)
+			// Google Places Integration via PlaceService
+			placeData, err := u.placeService.GetOrEnrichPlace(context.Background(), name, req.Location)
 
 			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr, reviewStr string
-			var latVal, lonVal float64
 
-			if err == nil {
-				// 2. Get Place Details
-				details, err := gp.GetPlaceDetails(placeID)
-				if err == nil {
-					latVal = details.Result.Geometry.Location.Lat
-					lonVal = details.Result.Geometry.Location.Lng
-					latStr = fmt.Sprintf("%.6f", latVal)
-					lonStr = fmt.Sprintf("%.6f", lonVal)
-					addrStr = details.Result.FormattedAddr
-					nameStr = details.Result.Name
-					urlStr = details.Result.URL
-					ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
-					totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
+			if err == nil && placeData != nil {
+				latStr = fmt.Sprintf("%.6f", placeData.Latitude)
+				lonStr = fmt.Sprintf("%.6f", placeData.Longitude)
+				addrStr = placeData.Address
+				nameStr = placeData.Name
+				urlStr = placeData.GoogleMapsURL
+				ratingStr = fmt.Sprintf("%.1f", placeData.Rating)
+				totalRatingsStr = fmt.Sprintf("%d", placeData.UserRatingsTotal)
+				reviewStr = placeData.TopReview
 
-					if len(details.Result.Reviews) > 0 {
-						r := details.Result.Reviews[0]
-						reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
-						if len(reviewStr) > 200 {
-							reviewStr = reviewStr[:197] + "..."
-						}
-					}
-
-					if len(details.Result.Photos) > 0 {
-						photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
-					}
-				} else {
-					fmt.Printf("[GooglePlaces] Error getting details for '%s': %v\n", name, err)
+				if len(placeData.Photos) > 0 {
+					photoURL = placeData.Photos[0].PublicURL
 				}
 			} else {
-				// Fallback: try searching with just the name if specific location fails
-				placeID, err = gp.SearchPlaceID(name)
-				if err == nil {
-					details, err := gp.GetPlaceDetails(placeID)
-					if err == nil {
-						latVal = details.Result.Geometry.Location.Lat
-						lonVal = details.Result.Geometry.Location.Lng
-						latStr = fmt.Sprintf("%.6f", latVal)
-						lonStr = fmt.Sprintf("%.6f", lonVal)
-						addrStr = details.Result.FormattedAddr
-						nameStr = details.Result.Name
-						urlStr = details.Result.URL
-						ratingStr = fmt.Sprintf("%.1f", details.Result.Rating)
-						totalRatingsStr = fmt.Sprintf("%d", details.Result.UserRatingsTotal)
-
-						if len(details.Result.Reviews) > 0 {
-							r := details.Result.Reviews[0]
-							reviewStr = fmt.Sprintf("%s (%d/5): %s", r.AuthorName, r.Rating, r.Text)
-							if len(reviewStr) > 200 {
-								reviewStr = reviewStr[:197] + "..."
-							}
-						}
-
-						if len(details.Result.Photos) > 0 {
-							photoURL = gp.GetPhotoURL(details.Result.Photos[0].PhotoReference, 800)
-						}
-					}
-				} else {
-					fmt.Printf("[GooglePlaces] Place not found for '%s': %v\n", name, err)
-				}
+				fmt.Printf("[PlaceService] Error getting details for '%s': %v\n", name, err)
 			}
 
 			// Validate coordinates. If Google Places failed, skip or use AI data?

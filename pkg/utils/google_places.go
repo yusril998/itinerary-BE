@@ -99,8 +99,13 @@ func (c *GooglePlacesConfig) SearchPlaceID(query string) (string, error) {
 	// 1. Check Cache
 	if c.RedisClient != nil {
 		val, err := c.RedisClient.Get(ctx, cacheKey).Result()
-		if err == nil && val != "" {
-			return val, nil
+		if err == nil {
+			if val == "NOT_FOUND" {
+				return "", fmt.Errorf("place not found (cached)")
+			}
+			if val != "" {
+				return val, nil
+			}
 		}
 	}
 
@@ -136,6 +141,13 @@ func (c *GooglePlacesConfig) SearchPlaceID(query string) (string, error) {
 	}
 
 	if len(result.Results) == 0 {
+		// Cache negative result for 24 hours to save API costs on repeated bad queries
+		if c.RedisClient != nil {
+			go func() {
+				ctxBg := context.Background()
+				c.RedisClient.Set(ctxBg, cacheKey, "NOT_FOUND", 24*time.Hour)
+			}()
+		}
 		return "", fmt.Errorf("place not found")
 	}
 
@@ -179,8 +191,12 @@ func (c *GooglePlacesConfig) GetPlaceDetails(placeID string) (*GooglePlaceDetail
 	}
 	q := u.Query()
 	q.Set("place_id", placeID)
-	// fields: specify fields to save cost/latency if needed, but for now we take what we defined in struct
-	// q.Set("fields", "name,rating,formatted_address,geometry,opening_hours,url,place_id")
+	// fields: specify fields to save cost/latency.
+	// We only request what we map in PlaceData struct.
+	// Basic: name, formatted_address, geometry, photos, url, place_id
+	// Contact: formatted_phone_number, website, opening_hours
+	// Atmosphere: rating, user_ratings_total, reviews
+	q.Set("fields", "name,formatted_address,geometry,photos,url,place_id,formatted_phone_number,website,opening_hours,rating,user_ratings_total,reviews")
 	q.Set("key", c.APIKey)
 	u.RawQuery = q.Encode()
 

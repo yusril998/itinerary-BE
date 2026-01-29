@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/database"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/handlers"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/middleware"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
@@ -8,8 +9,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func RegisterTripRoutesV2(app *fiber.App, cfg *config.Config, redisClient *redis.Client) {
-	h := handlers.NewTripHandlerV2(redisClient)
+func RegisterTripRoutesV2(app *fiber.App, db *database.Database, cfg *config.Config, redisClient *redis.Client) {
+	h := handlers.NewTripHandlerV2(db.DB, redisClient)
 
 	v2 := app.Group("/v2", middleware.JWTMiddleware(cfg))
 	v2.Post("/starting-point", handlers.StartingPoint)

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log"
 
+	"time"
+
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/config"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -43,6 +45,12 @@ func NewDatabase(cfg *config.Config) (*Database, error) {
 	if err := sqlDB.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
+
+	// Connection Pooling Configuration
+	// Optimized for high-concurrency enterprise environment
+	sqlDB.SetMaxIdleConns(10)
+	sqlDB.SetMaxOpenConns(100)
+	sqlDB.SetConnMaxLifetime(time.Hour)
 
 	log.Println("Database connection established successfully")
 

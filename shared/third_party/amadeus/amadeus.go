@@ -57,7 +57,7 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 		return nil, err
 	}
 	if resp.IsError() || len(fo.Data) == 0 {
-		utils.Log.Info("no flight offers found for the query", err)
+		utils.Log.Info("no flight offers found for the query", "err", err)
 	}
 
 	best := -1.0
@@ -84,7 +84,7 @@ func (c *Client) SearchCheapest(origin, dest, date, currency string, max int, ma
 		}
 	}
 	if best < 0 {
-		utils.Log.Info("failed to parse any price", err)
+		utils.Log.Info("failed to parse any price", "err", err)
 	}
 	return &pick, nil
 }

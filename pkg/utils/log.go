@@ -16,8 +16,21 @@ func init() {
 	logFile, err := os.OpenFile("logs/app.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
 		// fallback to stdout if file can't be opened
-		Log = slog.New(slog.NewTextHandler(os.Stdout, nil))
+		var handler slog.Handler
+		if os.Getenv("ENVIRONMENT") == "production" {
+			handler = slog.NewJSONHandler(os.Stdout, nil)
+		} else {
+			handler = slog.NewTextHandler(os.Stdout, nil)
+		}
+		Log = slog.New(handler)
 		return
 	}
-	Log = slog.New(slog.NewTextHandler(logFile, nil))
+
+	var handler slog.Handler
+	if os.Getenv("ENVIRONMENT") == "production" {
+		handler = slog.NewJSONHandler(logFile, nil)
+	} else {
+		handler = slog.NewTextHandler(logFile, nil)
+	}
+	Log = slog.New(handler)
 }

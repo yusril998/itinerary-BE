@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
 	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/usecases"
@@ -12,11 +13,17 @@ import (
 )
 
 type TripHandlerV2 struct {
-	RedisClient *redis.Client
+	RedisClient  *redis.Client
+	placeService *usecases.PlaceService
 }
 
-func NewTripHandlerV2(redisClient *redis.Client) *TripHandlerV2 {
-	return &TripHandlerV2{RedisClient: redisClient}
+func NewTripHandlerV2(db *gorm.DB, redisClient *redis.Client) *TripHandlerV2 {
+	placeService := usecases.NewPlaceService(db, redisClient)
+
+	return &TripHandlerV2{
+		RedisClient:  redisClient,
+		placeService: placeService,
+	}
 }
 
 func (h *TripHandlerV2) GenerateTripHandlerV2(c *fiber.Ctx) error {
@@ -28,7 +35,7 @@ func (h *TripHandlerV2) GenerateTripHandlerV2(c *fiber.Ctx) error {
 	// start := time.Now()
 
 	repo := infraRepo.NewTripRepositoryImplV2(getOpenRouterAPIKey())
-	uc := usecases.NewTripUsecaseItineraryV2(repo, h.RedisClient)
+	uc := usecases.NewTripUsecaseItineraryV2(repo, h.RedisClient, h.placeService)
 
 	budgetResp, err := uc.BudgetChecker(req)
 	if err != nil {
@@ -96,7 +103,7 @@ func (h *TripHandlerV2) GenerateRecommendationHandlerV2(c *fiber.Ctx) error {
 	}
 
 	repo := infraRepo.NewTripRepositoryImplV2(os.Getenv("OPENROUTER_API_KEY"))
-	usecase := usecases.NewRecommendationUsecaseV2(repo, h.RedisClient)
+	usecase := usecases.NewRecommendationUsecaseV2(repo, h.RedisClient, h.placeService)
 
 	results, err := usecase.GenerateRecommendationsV2(req)
 	if err != nil {
@@ -124,7 +131,7 @@ func (h *TripHandlerV2) GenerateDetailHandler(c *fiber.Ctx) error {
 	}
 
 	repo := infraRepo.NewTripRepositoryImplV2(os.Getenv("OPENROUTER_API_KEY"))
-	usecase := usecases.NewDetailUsecase(repo, h.RedisClient)
+	usecase := usecases.NewDetailUsecase(repo, h.RedisClient, h.placeService)
 
 	result, err := usecase.GenerateDetail(req)
 	if err != nil {
