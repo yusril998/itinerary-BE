@@ -77,6 +77,7 @@ type GooglePlaceDetailsResponse struct {
 		} `json:"opening_hours"`
 		Photos []GooglePlacePhoto `json:"photos"`
 		URL    string             `json:"url"`
+		BusinessStatus string     `json:"business_status"`
 	} `json:"result"`
 	Status string `json:"status"`
 }
@@ -196,7 +197,7 @@ func (c *GooglePlacesConfig) GetPlaceDetails(placeID string) (*GooglePlaceDetail
 	// Basic: name, formatted_address, geometry, photos, url, place_id
 	// Contact: formatted_phone_number, website, opening_hours
 	// Atmosphere: rating, user_ratings_total, reviews
-	q.Set("fields", "name,formatted_address,geometry,photos,url,place_id,formatted_phone_number,website,opening_hours,rating,user_ratings_total,reviews")
+	q.Set("fields", "name,formatted_address,geometry,photos,url,place_id,formatted_phone_number,website,opening_hours,rating,user_ratings_total,reviews,business_status")
 	q.Set("key", c.APIKey)
 	u.RawQuery = q.Encode()
 
@@ -232,6 +233,14 @@ func (c *GooglePlacesConfig) GetPlaceDetails(placeID string) (*GooglePlaceDetail
 	}
 
 	return &result, nil
+}
+
+// InvalidatePlaceDetailsCache removes the cached details for a place.
+func (c *GooglePlacesConfig) InvalidatePlaceDetailsCache(placeID string) {
+	if c.RedisClient != nil {
+		cacheKey := "google_place_details:" + placeID
+		c.RedisClient.Del(context.Background(), cacheKey)
+	}
 }
 
 // GetPhotoURL generates the URL for a place photo.

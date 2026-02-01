@@ -4,24 +4,22 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"regexp"
 	"sync"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
-	"github.com/redis/go-redis/v9"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/application/dto"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/domain/repositories"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/pkg/utils"
 )
 
 type DetailItinerary struct {
 	repo         repositories.TripRepositoryV2
-	RedisClient  *redis.Client
 	placeService *PlaceService
 }
 
-func NewDetailUsecase(repo repositories.TripRepositoryV2, redisClient *redis.Client, placeService *PlaceService) *DetailItinerary {
+func NewDetailUsecase(repo repositories.TripRepositoryV2, placeService *PlaceService) *DetailItinerary {
 	return &DetailItinerary{
 		repo:         repo,
-		RedisClient:  redisClient,
 		placeService: placeService,
 	}
 }
@@ -35,7 +33,6 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		model = "gpt-4o-mini"
 	}
 
-	// panggil repo -> hasil: []map[string]interface{}
 	results, _, err := u.repo.GenerateDetailFromPrompt(prompt, model)
 	if err != nil {
 		return nil, err
@@ -44,10 +41,8 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		return nil, fmt.Errorf("AI tidak mengembalikan detail hotel")
 	}
 
-	// kita pakai item pertama
 	r := results[0]
 
-	// --- mapping field scalar ---
 	name := fmt.Sprintf("%v", r["name"])
 	location := fmt.Sprintf("%v", r["location"])
 	description := fmt.Sprintf("%v", r["description"])
@@ -55,13 +50,11 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 	checkout := fmt.Sprintf("%v", r["checkout"])
 	reviewSummary := fmt.Sprintf("%v", r["review_summary"])
 
-	// rating (biasanya float64 dari json.Unmarshal)
 	var rating float64
 	if v, ok := r["rating"].(float64); ok {
 		rating = v
 	}
 
-	// website & phone bisa null -> pointer
 	var websitePtr *string
 	if v, ok := r["website"]; ok && v != nil {
 		s := fmt.Sprintf("%v", v)
@@ -78,7 +71,6 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		}
 	}
 
-	// --- mapping nearby_attractions ---
 	var nearby []dto.NearbyAttractionResponse
 
 	if rawNearby, ok := r["nearby_attractions"].([]interface{}); ok {
@@ -94,12 +86,10 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 				Description: fmt.Sprintf("%v", m["description"]),
 			}
 
-			// distance_km
 			if v, ok := m["distance_km"].(float64); ok {
 				na.DistanceKm = v
 			}
 
-			// estimated_travel_time_minutes
 			switch v := m["estimated_travel_time_minutes"].(type) {
 			case float64:
 				na.EstimatedTravelTimeMinutes = int(v)
@@ -107,12 +97,10 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 				na.EstimatedTravelTimeMinutes = v
 			}
 
-			// rating
 			if v, ok := m["rating"].(float64); ok {
 				na.Rating = v
 			}
 
-			// review_count
 			switch v := m["review_count"].(type) {
 			case float64:
 				na.ReviewCount = int(v)
@@ -124,20 +112,34 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		}
 	}
 
-	// Google Places Integration via PlaceService
-	// 1. Enrich Main Place
 	placeData, err := u.placeService.GetOrEnrichPlace(context.Background(), name, location)
 
 	var mainPhotoURLs []string
 	var mainGoogleMapsURL string
 	var mainLat, mainLon float64
+	var reviewCount int
+	userReviews := []dto.ReviewResponse{}
 
 	if err == nil && placeData != nil {
 		mainLat = placeData.Latitude
 		mainLon = placeData.Longitude
 		mainGoogleMapsURL = placeData.GoogleMapsURL
+		if placeData.UserRatingsTotal > 0 {
+			reviewCount = placeData.UserRatingsTotal
+		}
 
-		// Get up to 6 photos
+		for _, r := range placeData.Reviews {
+			userReviews = append(userReviews, dto.ReviewResponse{
+				AuthorName:      r.AuthorName,
+				AuthorURL:       r.AuthorURL,
+				ProfilePhotoURL: r.ProfilePhotoURL,
+				Rating:          r.Rating,
+				RelativeTime:    r.RelativeTimeDescription,
+				Text:            r.Text,
+				Time:            r.Time,
+			})
+		}
+
 		maxPhotos := 6
 		if len(placeData.Photos) < maxPhotos {
 			maxPhotos = len(placeData.Photos)
@@ -146,7 +148,6 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 			mainPhotoURLs = append(mainPhotoURLs, placeData.Photos[i].PublicURL)
 		}
 
-		// Update fields if available
 		if placeData.Website != "" {
 			w := placeData.Website
 			websitePtr = &w
@@ -160,9 +161,14 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		}
 	}
 
-	// 2. Enrich Nearby Attractions
+	searchLocation := location
+	cityRegex := regexp.MustCompile(`(?i)(?:kota|kabupaten|kab\.?)\s+([a-zA-Z\s]+)`)
+	if matches := cityRegex.FindStringSubmatch(location); len(matches) > 0 {
+		searchLocation = matches[0]
+	}
+
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 5) // Concurrency limit
+	sem := make(chan struct{}, 5)
 
 	for i := range nearby {
 		wg.Add(1)
@@ -172,7 +178,7 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 			defer func() { <-sem }()
 
 			item := &nearby[idx]
-			pData, err := u.placeService.GetOrEnrichPlace(context.Background(), item.Name, location)
+			pData, err := u.placeService.GetOrEnrichPlace(context.Background(), item.Name, searchLocation)
 			if err == nil && pData != nil {
 				item.Lat = pData.Latitude
 				item.Lon = pData.Longitude
@@ -191,7 +197,6 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 	}
 	wg.Wait()
 
-	// --- susun DTO output ---
 	out := &dto.DetailResponse{
 		Name:              name,
 		Location:          location,
@@ -201,7 +206,9 @@ func (u *DetailItinerary) GenerateDetail(req dto.DetailRequest) (*dto.DetailResp
 		Checkin:           checkin,
 		Checkout:          checkout,
 		Rating:            rating,
+		ReviewCount:       reviewCount,
 		ReviewSummary:     reviewSummary,
+		Reviews:           userReviews,
 		NearbyAttractions: nearby,
 		PhotoURLs:         mainPhotoURLs,
 		Lat:               mainLat,

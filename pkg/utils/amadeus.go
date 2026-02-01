@@ -1,6 +1,6 @@
 package utils
 
-import "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
+import "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/shared/dto"
 
 func RecalculateTotal(resp dto.ItineraryResponse) int {
 	total := 0

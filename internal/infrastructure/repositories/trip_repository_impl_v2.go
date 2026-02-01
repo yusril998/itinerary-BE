@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/entities"
-	infrahttp "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/httpclient"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/domain/entities"
+	infrahttp "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/infrastructure/httpclient"
 )
 
 type TripRepositoryImplV2 struct {
@@ -183,19 +183,19 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 // 			{"role": "user", "content": prompt},
 // 		},
 // 	}
-
+//
 // 	resp, err := r.client.R().SetBody(body).Post("/chat/completions")
 // 	if err != nil {
 // 		return nil, "", fmt.Errorf("request gagal: %v", err)
 // 	}
-
+//
 // 	// cek status rate limit atau no credits
 // 	if resp.StatusCode() == 402 || resp.StatusCode() == 429 || resp.StatusCode() == 403 {
 // 		log.Printf("⚠️ OpenRouter HTTP %d, mencoba fallback ke model gratis...", resp.StatusCode())
-
+//
 // 		fallbackModel := "mistralai/mistral-7b-instruct:free"
 // 		body["model"] = fallbackModel
-
+//
 // 		resp2, err2 := r.client.R().SetBody(body).Post("/chat/completions")
 // 		if err2 != nil {
 // 			return nil, "", fmt.Errorf("fallback gagal: %v", err2)
@@ -203,34 +203,34 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 // 		if resp2.StatusCode() != 200 {
 // 			return nil, string(resp2.Body()), fmt.Errorf("fallback juga gagal: %s", resp2.String())
 // 		}
-
+//
 // 		resp = resp2
 // 	}
-
+//
 // 	if resp.StatusCode() != 200 {
 // 		return nil, string(resp.Body()), fmt.Errorf("OpenRouter HTTP %d: %s", resp.StatusCode(), resp.String())
 // 	}
-
+//
 // 	// log rate limit info (optional)
 // 	log.Printf("📊 Rate limit: Limit=%s | Remaining=%s | Reset=%s",
 // 		resp.Header().Get("X-RateLimit-Limit"),
 // 		resp.Header().Get("X-RateLimit-Remaining"),
 // 		resp.Header().Get("X-RateLimit-Reset"),
 // 	)
-
+//
 // 	// parse JSON utama
 // 	var parsed map[string]interface{}
 // 	if err := json.Unmarshal(resp.Body(), &parsed); err != nil {
 // 		return nil, string(resp.Body()), fmt.Errorf("gagal parse response: %v", err)
 // 	}
-
+//
 // 	content := ""
 // 	if choices, ok := parsed["choices"].([]interface{}); ok && len(choices) > 0 {
 // 		first := choices[0].(map[string]interface{})
 // 		msg := first["message"].(map[string]interface{})
 // 		content = strings.TrimSpace(fmt.Sprintf("%v", msg["content"]))
 // 	}
-
+//
 // 	// 🧹 bersihkan content AI
 // 	clean := strings.TrimSpace(content)
 // 	// clean = strings.ReplaceAll(clean, "\n", "\\n")
@@ -239,7 +239,7 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 // 	clean = strings.TrimPrefix(clean, "```")
 // 	clean = strings.TrimSuffix(clean, "```")
 // 	clean = strings.TrimSpace(clean)
-
+//
 // 	// ambil hanya bagian JSON {...}
 // 	start := strings.Index(clean, "{")
 // 	end := strings.LastIndex(clean, "}")
@@ -249,10 +249,10 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 // 		log.Println("⚠️ AI tidak mengembalikan JSON yang valid.")
 // 		return nil, clean, fmt.Errorf("AI tidak mengembalikan JSON yang valid")
 // 	}
-
+//
 // 	// log raw JSON hasil pembersihan
 // 	log.Println("🧹 CLEAN JSON:", clean)
-
+//
 // 	// decode ke struct JSON plan
 // 	type jsonItinerary struct {
 // 		Itinerary struct {
@@ -283,18 +283,18 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 // 			} `json:"days"`
 // 		} `json:"itinerary"`
 // 	}
-
+//
 // 	var jp jsonItinerary
 // 	if err := json.Unmarshal([]byte(clean), &jp); err != nil {
 // 		return nil, clean, fmt.Errorf("gagal decode JSON AI: %v", err)
 // 	}
-
+//
 // 	// mapping ke entity
 // 	out := &entities.TripPlan{}
 // 	out.Itinerary.Destination = jp.Itinerary.Destination
 // 	out.Itinerary.StartDate = jp.Itinerary.StartDate
 // 	out.Itinerary.EndDate = jp.Itinerary.EndDate
-
+//
 // 	for _, d := range jp.Itinerary.Days {
 // 		day := entities.ItinDay{
 // 			Date:    d.Date,
@@ -318,15 +318,15 @@ func (r *TripRepositoryImplV2) GenerateTripPlan(prompt string, model string) (*e
 // 		}
 // 		out.Itinerary.Days = append(out.Itinerary.Days, day)
 // 	}
-
+//
 // 	// fallback jika generated_at kosong
 // 	if out.Meta.Generated == "" {
 // 		out.Meta.Generated = time.Now().UTC().Format(time.RFC3339)
 // 	}
-
+//
 // 	return out, clean, nil
 // }
-
+//
 func (r *TripRepositoryImplV2) GenerateRecommendations(prompt string, model string) ([]map[string]interface{}, string, error) {
 	body := map[string]interface{}{
 		"model": model,
@@ -498,8 +498,9 @@ func sanitizeAIJSON(raw string) string {
 	clean = reDanglingBracket.ReplaceAllString(clean, `: []`)
 
 	// --- FIX: hapus '"]' yang menempel ke string (contoh: "notes": "Bagus"] ) ---
-	reBracketAfterString := regexp.MustCompile(`"([^\"]+)"\s*\]`)
-	clean = reBracketAfterString.ReplaceAllString(clean, `"$1"`)
+	// Update: Hanya hapus jika diawali dengan titik dua (key: value]), agar tidak merusak array string ["a", "b"]
+	reBracketAfterString := regexp.MustCompile(`:\s*"([^\"]+)"\s*\]`)
+	clean = reBracketAfterString.ReplaceAllString(clean, `: "$1"`)
 
 	// --- FIX: hilangkan bracket dobel akibat auto-close sebelumnya ---
 	clean = strings.ReplaceAll(clean, "]]", "]")

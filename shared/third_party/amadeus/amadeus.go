@@ -1,17 +1,16 @@
-// amadeus_client.go
 package amadeus
 
 import (
 	"fmt"
 	"strconv"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
-	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-SHARED/shared/dto"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/pkg/utils"
+	sharedDTO "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/shared/dto"
 	"github.com/go-resty/resty/v2"
 )
 
 type Client struct {
-	BaseURL string 
+	BaseURL string
 	Key     string // client_id
 	Secret  string // client_secret
 }

@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/interfaces/http/validators"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/interfaces/http/validators"
 	"github.com/gofiber/fiber/v2"
 )
 

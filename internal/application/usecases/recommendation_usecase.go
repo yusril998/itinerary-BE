@@ -6,23 +6,20 @@ import (
 	"os"
 	"sync"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/application/dto"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/domain/repositories"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/pkg/utils"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 )
 
 type RecommendationUsecaseV2 struct {
 	repo         repositories.TripRepositoryV2
-	RedisClient  *redis.Client
 	placeService *PlaceService
 }
 
-func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2, redisClient *redis.Client, placeService *PlaceService) *RecommendationUsecaseV2 {
+func NewRecommendationUsecaseV2(repo repositories.TripRepositoryV2, placeService *PlaceService) *RecommendationUsecaseV2 {
 	return &RecommendationUsecaseV2{
 		repo:         repo,
-		RedisClient:  redisClient,
 		placeService: placeService,
 	}
 }
@@ -75,24 +72,20 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 
-	// Initialize Unsplash Config
 	unsplash := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
 
-	// Worker Pool: Limit concurrent requests
-	// Google Places API has higher limits than OSM, so we can increase concurrency slightly.
 	sem := make(chan struct{}, 5)
 
 	for _, item := range filtered {
 		wg.Add(1)
 		go func(data map[string]interface{}) {
 			defer wg.Done()
-			sem <- struct{}{}        // Acquire token
-			defer func() { <-sem }() // Release token
+			sem <- struct{}{}
+			defer func() { <-sem }()
 
 			name := fmt.Sprintf("%v", data["name"])
 			address := fmt.Sprintf("%v", data["address"])
 
-			// Google Places Integration via PlaceService
 			placeData, err := u.placeService.GetOrEnrichPlace(context.Background(), name, req.Location)
 
 			var latStr, lonStr, addrStr, nameStr, urlStr, photoURL, ratingStr, totalRatingsStr, reviewStr string
@@ -114,40 +107,20 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 				fmt.Printf("[PlaceService] Error getting details for '%s': %v\n", name, err)
 			}
 
-			// Validate coordinates. If Google Places failed, skip or use AI data?
-			// User instruction: "Pastikan bahwa logika rekomendasi menghasilkan hasil yang konsisten dan akurat dengan memanfaatkan data dari Google Places API."
-			// User also said: "Lokasi dengan lat/lon = '0' TIDAK akan ditampilkan di peta" in the prompt.
-			// So if we fail to get coordinates, we should probably skip it to ensure quality.
-
 			if latStr == "" || lonStr == "" || latStr == "0" || lonStr == "0" {
-				// Attempt to use AI provided address as fallback?
-				// But user wants "data dari Google Places API (bukan dari AI) sebagai sumber kebenaran akhir".
-				// So if GP fails, we might want to discard.
-				// However, strictly discarding might result in too few recommendations.
-				// Let's stick to the behavior: if no coords, skip.
 				fmt.Printf("[Skipped] Failed to resolve coordinates for '%s'\n", name)
 				return
 			}
 
-			// Unsplash Fallback
 			if photoURL == "" {
 				uPhoto, err := unsplash.SearchPhoto(name)
 				if err == nil && uPhoto != "" {
 					photoURL = uPhoto
 				} else {
-					// Default fallback image if both fail?
-					// User said: "jika null atau spaces tidak ada foto maka ambil unsplash"
-					// If Unsplash also fails, it will remain empty or we can set a placeholder.
-					// For now, let's set a default placeholder if user wants robust UI.
-					// But user only mentioned Unsplash.
-					// Let's stick to empty string or maybe a generic travel photo if Unsplash fails.
-					// I'll leave it empty or user provided URL in frontend logic: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"
-					// I will use that default if Unsplash fails.
 					photoURL = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"
 				}
 			}
 
-			// Use Google Places data if available, otherwise fallback to AI data (which shouldn't happen if we skip empty coords)
 			finalName := nameStr
 			if finalName == "" {
 				finalName = name
@@ -191,12 +164,4 @@ func (u *RecommendationUsecaseV2) GenerateRecommendationsV2(
 
 	wg.Wait()
 	return out, nil
-}
-
-// Deprecated: resolveCoordinates is replaced by Google Places API integration
-func (u *RecommendationUsecaseV2) resolveCoordinates_OLD(
-	name, address, location string,
-) (string, string, string, error) {
-	// ... (implementation removed)
-	return "", "", "", nil
 }

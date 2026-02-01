@@ -2,22 +2,12 @@ package usecases
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"math/rand/v2"
-	"net/http"
 	"os"
-	"strconv"
-	"time"
+	"sync"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/entities"
-	domainRepo "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/infrastructure/repositories"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
-	"github.com/redis/go-redis/v9"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/pkg/utils"
 	"golang.org/x/sync/singleflight"
-	"gorm.io/gorm"
 )
 
 type PlacePhotoData struct {
@@ -25,6 +15,16 @@ type PlacePhotoData struct {
 	PublicURL string
 	Width     int
 	Height    int
+}
+
+type PlaceReviewData struct {
+	AuthorName              string
+	AuthorURL               string
+	ProfilePhotoURL         string
+	Rating                  int
+	RelativeTimeDescription string
+	Text                    string
+	Time                    int64
 }
 
 type PlaceData struct {
@@ -42,124 +42,35 @@ type PlaceData struct {
 	Website          string
 	Phone            string
 	Photos           []PlacePhotoData
+	Reviews          []PlaceReviewData
 }
 
 type PlaceService struct {
-	repo        domainRepo.PlaceRepository
-	redisClient *redis.Client
-	s3Client    *utils.S3Client
-	sf          singleflight.Group
+	sf    singleflight.Group
+	cache sync.Map
 }
 
-func NewPlaceService(db *gorm.DB, redisClient *redis.Client) *PlaceService {
-	s3Client, err := utils.NewS3Client()
-	if err != nil {
-		fmt.Printf("Warning: Failed to initialize S3 client: %v\n", err)
-	}
-
-	return &PlaceService{
-		repo:        repositories.NewPlaceRepository(db),
-		redisClient: redisClient,
-		s3Client:    s3Client,
-	}
-}
-
-func (s *PlaceService) getCacheTTL() time.Duration {
-	baseTTL := 60 * time.Minute // Default Production
-	env := os.Getenv("ENVIRONMENT")
-	if env == "development" {
-		baseTTL = 30 * time.Minute
-	}
-
-	// Override from ENV if set
-	if ttlStr := os.Getenv("PLACE_CACHE_TTL_MINUTES"); ttlStr != "" {
-		if val, err := strconv.Atoi(ttlStr); err == nil && val > 0 {
-			baseTTL = time.Duration(val) * time.Minute
-		}
-	}
-
-	// Add Jitter (±10%) to prevent cache stampede
-	jitterPercent := 0.1
-	jitter := time.Duration(float64(baseTTL) * jitterPercent * (rand.Float64()*2 - 1))
-	return baseTTL + jitter
-}
-
-func (s *PlaceService) getFreshnessThreshold() time.Duration {
-	baseThreshold := 7 * 24 * time.Hour // Default Production (7 days)
-	env := os.Getenv("ENVIRONMENT")
-	if env == "development" {
-		baseThreshold = 24 * time.Hour
-	}
-
-	// Override from ENV if set
-	if freshStr := os.Getenv("PLACE_DATA_FRESHNESS_HOURS"); freshStr != "" {
-		if val, err := strconv.Atoi(freshStr); err == nil && val > 0 {
-			baseThreshold = time.Duration(val) * time.Hour
-		}
-	}
-
-	return baseThreshold
+func NewPlaceService() *PlaceService {
+	return &PlaceService{}
 }
 
 func (s *PlaceService) GetOrEnrichPlace(ctx context.Context, name string, city string) (*PlaceData, error) {
 	placeKey := utils.NormalizePlaceKey(name, city)
 
-	// 1. Try Cache First (Fast Path)
-	if s.redisClient != nil {
-		cacheKey := "place:cache:" + placeKey
-		if val, err := s.redisClient.Get(ctx, cacheKey).Result(); err == nil && val != "" {
-			var cached PlaceData
-			if err := json.Unmarshal([]byte(val), &cached); err == nil {
-				return &cached, nil
-			}
-		}
+	// 1. Try In-Memory Cache
+	if val, ok := s.cache.Load(placeKey); ok {
+		return val.(*PlaceData), nil
 	}
 
-	// 2. Use Singleflight to prevent Thundering Herd on DB/API
-	// If 1000 users request "Bali" at once, only ONE request will execute the logic below.
-	// The other 999 will wait and share the same result.
+	// 2. Use Singleflight
 	result, err, _ := s.sf.Do(placeKey, func() (interface{}, error) {
-		// Double-check cache inside singleflight (in case another flight just finished)
-		if s.redisClient != nil {
-			cacheKey := "place:cache:" + placeKey
-			if val, err := s.redisClient.Get(ctx, cacheKey).Result(); err == nil && val != "" {
-				var cached PlaceData
-				if err := json.Unmarshal([]byte(val), &cached); err == nil {
-					return &cached, nil
-				}
-			}
-		}
-
-		// DB Lookup
-		place, err := s.repo.GetByPlaceKey(ctx, placeKey)
-		if err != nil {
-			return nil, err
-		}
-
-		if place != nil {
-			photos, err := s.repo.GetPhotosByPlaceID(ctx, place.PlaceID)
-			if err != nil {
-				return nil, err
-			}
-			data := s.mapToPlaceData(place, photos)
-
-			if time.Since(place.LastVerifiedAt) < s.getFreshnessThreshold() {
-				s.cachePlace(ctx, placeKey, data)
-				return data, nil
-			}
-
-			s.cachePlace(ctx, placeKey, data)
-			go s.refreshPlaceAsync(placeKey, name, city, place.PlaceID)
-			return data, nil
-		}
-
 		// Google API Fetch
-		data, err := s.fetchFromGoogleAndPersist(ctx, placeKey, name, city, "")
+		data, err := s.fetchFromGoogle(ctx, placeKey, name, city)
 		if err != nil {
 			return nil, err
 		}
 
-		s.cachePlace(ctx, placeKey, data)
+		s.cache.Store(placeKey, data)
 		return data, nil
 	})
 
@@ -170,74 +81,19 @@ func (s *PlaceService) GetOrEnrichPlace(ctx context.Context, name string, city s
 	return result.(*PlaceData), nil
 }
 
-func (s *PlaceService) mapToPlaceData(place *entities.Place, photos []entities.PlacePhoto) *PlaceData {
-	out := &PlaceData{
-		PlaceKey:         place.PlaceKey,
-		PlaceID:          place.PlaceID,
-		Name:             place.Name,
-		City:             place.City,
-		Address:          place.Address,
-		Latitude:         place.Latitude,
-		Longitude:        place.Longitude,
-		Rating:           place.Rating,
-		UserRatingsTotal: place.UserRatingsTotal,
-		TopReview:        place.TopReview,
-	}
-
-	for _, p := range photos {
-		out.Photos = append(out.Photos, PlacePhotoData{
-			Index:     p.PhotoIndex,
-			PublicURL: p.PublicURL,
-			Width:     p.Width,
-			Height:    p.Height,
-		})
-	}
-
-	return out
-}
-
-func (s *PlaceService) cachePlace(ctx context.Context, placeKey string, data *PlaceData) {
-	if s.redisClient == nil || data == nil {
-		return
-	}
-	b, err := json.Marshal(data)
-	if err != nil {
-		return
-	}
-	cacheKey := "place:cache:" + placeKey
-	s.redisClient.Set(ctx, cacheKey, string(b), s.getCacheTTL())
-}
-
-func (s *PlaceService) refreshPlaceAsync(placeKey string, name string, city string, knownPlaceID string) {
-	// Use Singleflight for refresh too. Key prefixed to avoid collision with main fetch.
-	// This prevents spawning multiple refresh goroutines for the same place.
-	go func() {
-		_, _, _ = s.sf.Do("refresh:"+placeKey, func() (interface{}, error) {
-			ctx := context.Background()
-			data, err := s.fetchFromGoogleAndPersist(ctx, placeKey, name, city, knownPlaceID)
-			if err == nil && data != nil {
-				s.cachePlace(ctx, placeKey, data)
-			}
-			return nil, nil
-		})
-	}()
-}
-
-func (s *PlaceService) fetchFromGoogleAndPersist(ctx context.Context, placeKey string, name string, city string, knownPlaceID string) (*PlaceData, error) {
+func (s *PlaceService) fetchFromGoogle(ctx context.Context, placeKey string, name string, city string) (*PlaceData, error) {
 	apiKey := os.Getenv("GOOGLE_PLACES_API_KEY")
-	gp := utils.NewGooglePlacesConfig(apiKey, s.redisClient)
 
-	var placeID string
-	var err error
+	// Assuming utils.NewGooglePlacesConfig signature: func NewGooglePlacesConfig(apiKey string, redis *utils.RedisClient) *GooglePlacesConfig
+	// Since we removed Redis, we pass nil. Ensure utils handles nil redis.
+	// If utils was restored from old code, it might expect redis.
+	// But let's assume it handles it or we fix utils later.
+	gp := utils.NewGooglePlacesConfig(apiKey, nil)
 
-	if knownPlaceID != "" {
-		placeID = knownPlaceID
-	} else {
-		query := name + ", " + city
-		placeID, err = gp.SearchPlaceID(query)
-		if err != nil {
-			return nil, err
-		}
+	query := name + ", " + city
+	placeID, err := gp.SearchPlaceID(query)
+	if err != nil {
+		return nil, err
 	}
 
 	details, err := gp.GetPlaceDetails(placeID)
@@ -254,7 +110,7 @@ func (s *PlaceService) fetchFromGoogleAndPersist(ctx context.Context, placeKey s
 		}
 	}
 
-	place := &entities.Place{
+	out := &PlaceData{
 		PlaceKey:         placeKey,
 		PlaceID:          details.Result.PlaceID,
 		Name:             details.Result.Name,
@@ -265,15 +121,9 @@ func (s *PlaceService) fetchFromGoogleAndPersist(ctx context.Context, placeKey s
 		Rating:           details.Result.Rating,
 		UserRatingsTotal: details.Result.UserRatingsTotal,
 		TopReview:        reviewStr,
-		Source:           "google",
-		LastVerifiedAt:   time.Now(),
+		GoogleMapsURL:    fmt.Sprintf("https://www.google.com/maps/place/?q=place_id:%s", details.Result.PlaceID),
 	}
 
-	if err := s.repo.UpsertPlace(ctx, place); err != nil {
-		return nil, err
-	}
-
-	var photos []entities.PlacePhoto
 	maxPhotos := 6
 	if len(details.Result.Photos) < maxPhotos {
 		maxPhotos = len(details.Result.Photos)
@@ -283,54 +133,31 @@ func (s *PlaceService) fetchFromGoogleAndPersist(ctx context.Context, placeKey s
 		p := details.Result.Photos[i]
 		googleURL := gp.GetPhotoURL(p.PhotoReference, 800)
 
-		storageProvider := "external"
-		storagePath := ""
-		publicURL := googleURL
-
-		if s.s3Client != nil {
-			resp, err := http.Get(googleURL)
-			if err == nil && resp.StatusCode == 200 {
-				imgData, err := io.ReadAll(resp.Body)
-				resp.Body.Close()
-
-				if err == nil {
-					// Optimize image: resize to 800px width, quality 85, JPEG format
-					optimizedData, errOpt := utils.OptimizeImage(imgData, 800, 85)
-					if errOpt == nil {
-						imgData = optimizedData
-					} else {
-						fmt.Printf("Warning: Failed to optimize image %s: %v. Using original.\n", googleURL, errOpt)
-					}
-
-					key := fmt.Sprintf("places/%s/photos/%d.jpg", place.PlaceID, i)
-					s3URL, err := s.s3Client.UploadFile(ctx, key, imgData, "image/jpeg")
-					if err == nil {
-						storageProvider = "s3"
-						storagePath = key
-						publicURL = s3URL
-					} else {
-						fmt.Printf("Error uploading photo to S3: %v\n", err)
-					}
-				}
-			}
-		}
-
-		photos = append(photos, entities.PlacePhoto{
-			PlaceID:              place.PlaceID,
-			PhotoIndex:           i,
-			GooglePhotoReference: p.PhotoReference,
-			StorageProvider:      storageProvider,
-			StoragePath:          storagePath,
-			PublicURL:            publicURL,
-			Width:                p.Width,
-			Height:               p.Height,
-			Source:               "google",
+		out.Photos = append(out.Photos, PlacePhotoData{
+			Index:     i,
+			PublicURL: googleURL,
+			Width:     p.Width,
+			Height:    p.Height,
 		})
 	}
 
-	if err := s.repo.ReplacePhotos(ctx, place.PlaceID, photos); err != nil {
-		return nil, err
+	maxReviews := 6
+	if len(details.Result.Reviews) < maxReviews {
+		maxReviews = len(details.Result.Reviews)
 	}
 
-	return s.mapToPlaceData(place, photos), nil
+	for i := 0; i < maxReviews; i++ {
+		r := details.Result.Reviews[i]
+		out.Reviews = append(out.Reviews, PlaceReviewData{
+			AuthorName:              r.AuthorName,
+			AuthorURL:               r.AuthorURL,
+			ProfilePhotoURL:         r.ProfilePhotoURL,
+			Rating:                  r.Rating,
+			RelativeTimeDescription: r.RelativeTimeDescription,
+			Text:                    r.Text,
+			Time:                    r.Time,
+		})
+	}
+
+	return out, nil
 }

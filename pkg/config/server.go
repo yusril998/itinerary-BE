@@ -1,6 +1,6 @@
 package config
 
-import "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+import "github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/pkg/utils"
 
 type ServerConfig struct {
 	Url         string

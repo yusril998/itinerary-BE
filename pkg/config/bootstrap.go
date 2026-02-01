@@ -8,23 +8,17 @@ import (
 
 type Config struct {
 	Server     ServerConfig
-	Database   DatabaseConfig
 	OpenRouter OpenRouterConfig
-	JWT        JWTConfig
-	Redis      RedisConfig
 }
 
 func Load() *Config {
 	err := godotenv.Load()
 	if err != nil {
-		log.Fatal("Error loading .env file")
+		log.Println("Warning: .env file not found")
 	}
 
 	return &Config{
 		Server:     *InitServerConfig(),
-		Database:   *InitDatabaseConfig(),
 		OpenRouter: *InitOpenRouterConfig(),
-		JWT:        *InitJWTConfig(),
-		Redis:      *InitRedisConfig(),
 	}
 }

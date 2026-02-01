@@ -19,4 +19,3 @@ func NormalizePlaceKey(name string, city string) string {
 
 	return n + "|" + c
 }
-

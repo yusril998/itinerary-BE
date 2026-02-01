@@ -43,3 +43,23 @@ func (PlacePhoto) TableName() string {
 	return "place_photos"
 }
 
+type PlaceReview struct {
+	ID                      uint      `gorm:"primaryKey"`
+	PlaceID                 string    `gorm:"size:255;index"`
+	AuthorName              string    `gorm:"size:255"`
+	AuthorURL               string    `gorm:"size:512"`
+	Language                string    `gorm:"size:50"`
+	OriginalLanguage        string    `gorm:"size:50"`
+	ProfilePhotoURL         string    `gorm:"size:1024"`
+	Rating                  int
+	RelativeTimeDescription string    `gorm:"size:100"`
+	Text                    string   `gorm:"type:text"`
+	Time                    int64
+	Translated              bool
+	CreatedAt               time.Time
+}
+
+func (PlaceReview) TableName() string {
+	return "tt_places_reviews"
+}
+

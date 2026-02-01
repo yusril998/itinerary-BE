@@ -5,27 +5,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-
 	"sync"
 
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/application/dto"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/entities"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/internal/domain/repositories"
-	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI/pkg/utils"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/application/dto"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/domain/entities"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/internal/domain/repositories"
+	"github.com/IT-RIN-AYOSATU/BE-ITINERARY-AI-TA/pkg/utils"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 )
 
 type TripUsecaseItineraryV2 struct {
 	repo         repositories.TripRepositoryV2
-	RedisClient  *redis.Client
 	placeService *PlaceService
 }
 
-func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2, redisClient *redis.Client, placeService *PlaceService) *TripUsecaseItineraryV2 {
+func NewTripUsecaseItineraryV2(repo repositories.TripRepositoryV2, placeService *PlaceService) *TripUsecaseItineraryV2 {
 	return &TripUsecaseItineraryV2{
 		repo:         repo,
-		RedisClient:  redisClient,
 		placeService: placeService,
 	}
 }
@@ -36,8 +32,7 @@ type BudgetCheckResponse struct {
 }
 
 func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2) (*dto.ItineraryV2, error) {
-	// 🧠 baca prompt template itinerary-only
-	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2_20251103.txt")
+	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/trip_system_prompt_v2.txt")
 
 	prompt := fmt.Sprintf(
 		promptTemplate,
@@ -54,22 +49,16 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 		req.TravelVibe,
 	)
 
-	// ambil model dari env (default kalau kosong)
 	model := os.Getenv("OPENROUTER_MODEL")
 	if model == "" {
 		model = "gpt-4o-mini"
 	}
 
-	// panggil AI repository
 	planEntity, _, err := u.repo.GenerateTripPlan(prompt, model)
 	if err != nil {
 		return nil, fmt.Errorf("gagal generate itinerary: %v", err)
 	}
 
-	// isi koordinat untuk item yang belum punya lat/lon
-	// utils.AddCoordinatesToPlanV2(&planEntity.Itinerary)
-
-	// map hasil ke DTO output
 	out := &dto.ItineraryV2{}
 	out.Itinerary.TripName = req.TripName
 	out.Itinerary.Who = req.Who
@@ -86,21 +75,16 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 
 	var totalBudget float64
 
-	// Initialize Unsplash Config
 	us := utils.NewUnsplashConfig(os.Getenv("UNSPLASH_ACCESS_KEY"))
 
-	// --- Enterprise Concurrency Optimization ---
-	// Phase 1: Prefetch all place data in parallel to minimize latency.
-	// We use a map to store results: [dayIndex][itemIndex] => *PlaceData
 	type fetchResult struct {
 		DayIdx   int
 		ItemIdx  int
 		Data     *PlaceData
 		Err      error
-		PhotoURL string // fallback photo from unsplash if needed
+		PhotoURL string
 	}
 
-	// Calculate total items to size channels/waitgroups
 	totalItems := 0
 	for _, d := range planEntity.Itinerary.Days {
 		totalItems += len(d.Items)
@@ -109,26 +93,22 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 	resultChan := make(chan fetchResult, totalItems)
 	var wg sync.WaitGroup
 
-	// Semaphore to limit concurrent goroutines (prevent resource exhaustion)
-	sem := make(chan struct{}, 20) // Max 20 concurrent requests
+	sem := make(chan struct{}, 20)
 
 	for i, d := range planEntity.Itinerary.Days {
 		for j, it := range d.Items {
 			wg.Add(1)
 			go func(dayIdx, itemIdx int, item entities.ItinItem) {
 				defer wg.Done()
-				sem <- struct{}{}        // Acquire token
-				defer func() { <-sem }() // Release token
+				sem <- struct{}{}
+				defer func() { <-sem }()
 
-				// 1. Get Place Data
 				placeData, err := u.placeService.GetOrEnrichPlace(context.Background(), item.Name, req.Destination)
 
-				// 2. Fallback Photo (Unsplash) logic handled here to parallelize it too
 				var photoURL string
 				if err == nil && placeData != nil && len(placeData.Photos) > 0 {
 					photoURL = placeData.Photos[0].PublicURL
 				} else {
-					// Fallback if no place photo
 					p, errUs := us.SearchPhoto(item.Name)
 					if errUs == nil && p != "" {
 						photoURL = p
@@ -149,13 +129,11 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 		}
 	}
 
-	// Close channel when all goroutines finish
 	go func() {
 		wg.Wait()
 		close(resultChan)
 	}()
 
-	// Store results in a nested map for easy lookup during sequential build
 	placeResults := make(map[int]map[int]fetchResult)
 	for res := range resultChan {
 		if _, ok := placeResults[res.DayIdx]; !ok {
@@ -164,7 +142,6 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 		placeResults[res.DayIdx][res.ItemIdx] = res
 	}
 
-	// Phase 2: Sequential Build (Maintains order & distance calculation)
 	for i, d := range planEntity.Itinerary.Days {
 		day := dto.ItineraryDayV2{
 			UUID:    uuid.New().String(),
@@ -182,7 +159,6 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 			itemTotal := cost + transport
 			totalBudget += itemTotal
 
-			// Retrieve pre-fetched data
 			res := placeResults[i][idx]
 			placeData := res.Data
 			err := res.Err
@@ -203,13 +179,11 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 				totalRatingsStr = fmt.Sprintf("%d", placeData.UserRatingsTotal)
 				reviewStr = placeData.TopReview
 			} else {
-				// Log error but continue (fallback already handled in fetching or below)
 				if err != nil {
 					fmt.Printf("Error getting details for %s: %v\n", it.Name, err)
 				}
 			}
 
-			// Fallback to AI values if API fails or returns empty
 			if latStr == "" {
 				latStr = it.Lat
 				lonStr = it.Lon
@@ -226,16 +200,14 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 				urlStr = it.GoogleMapsURL
 			}
 
-			// Calculate Distance (Sequential dependency)
 			var distanceKM string
 			if idx > 0 && prevLat != 0 && prevLon != 0 && latVal != 0 && lonVal != 0 {
 				dist := utils.CalculateDistance(prevLat, prevLon, latVal, lonVal)
 				distanceKM = fmt.Sprintf("%.2f", dist)
 			} else {
-				distanceKM = it.DistanceKM // Keep AI estimate for first item or if calc fails
+				distanceKM = it.DistanceKM
 			}
 
-			// Update prev
 			if latVal != 0 && lonVal != 0 {
 				prevLat = latVal
 				prevLon = lonVal
@@ -272,7 +244,6 @@ func (u *TripUsecaseItineraryV2) GenerateItineraryOnly(req dto.ItineraryDetailV2
 }
 
 func (u *TripUsecaseItineraryV2) BudgetChecker(req dto.ItineraryDetailV2) (*dto.BudgetCheckResponse, error) {
-	// 🧠 baca prompt template itinerary-only
 	promptTemplate := utils.MustReadPrompt("internal/resources/prompts/budget_checker.txt")
 
 	prompt := fmt.Sprintf(
@@ -289,20 +260,16 @@ func (u *TripUsecaseItineraryV2) BudgetChecker(req dto.ItineraryDetailV2) (*dto.
 		req.DestinationInADay,
 		req.TravelVibe,
 	)
-	// ambil model default
 	model := os.Getenv("OPENROUTER_MODEL")
 	if model == "" {
 		model = "gpt-4o-mini"
 	}
 
-	// panggil AI repository
 	_, raw, err := u.repo.GenerateTripPlan(prompt, model)
 	if err != nil {
 		return nil, fmt.Errorf("gagal melakukan pengecekan budget: %v", err)
 	}
 
-	// raw di sini adalah hasil JSON string dari AI
-	// contoh raw: {"code":200,"messages":"berhasil"}
 	var resp dto.BudgetCheckResponse
 	if err := json.Unmarshal([]byte(raw), &resp); err != nil {
 		return nil, fmt.Errorf("gagal parse response AI: %v", err)
